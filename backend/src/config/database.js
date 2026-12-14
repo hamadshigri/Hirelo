@@ -1,5 +1,11 @@
 import mongoose from "mongoose";
 
+let connectionPromise = null;
+
+mongoose.connection.on("disconnected", () => {
+  connectionPromise = null;
+});
+
 export async function connectDatabase() {
   const { MONGODB_URI } = process.env;
   if (!MONGODB_URI) {
@@ -7,9 +13,21 @@ export async function connectDatabase() {
     return false;
   }
 
-  await mongoose.connect(MONGODB_URI);
-  console.log("Connected to MongoDB.");
-  return true;
+  if (mongoose.connection.readyState === 1) return true;
+  if (!connectionPromise) {
+    connectionPromise = mongoose.connect(MONGODB_URI, {
+      serverSelectionTimeoutMS: 10000,
+      maxPoolSize: 10,
+    }).then(() => {
+      console.log("Connected to MongoDB.");
+      return true;
+    }).catch((error) => {
+      connectionPromise = null;
+      throw error;
+    });
+  }
+
+  return connectionPromise;
 }
 
 export function getDatabaseStatus() {

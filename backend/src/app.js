@@ -1,7 +1,7 @@
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
-import { getDatabaseStatus } from "./config/database.js";
+import { connectDatabase, getDatabaseStatus } from "./config/database.js";
 import { errorHandler } from "./middlewares/errorHandler.js";
 import authRoutes from "./modules/auth/auth.route.js";
 import userRoutes from "./modules/users/user.route.js";
@@ -48,6 +48,20 @@ app.use(cors({
   credentials: true,
 }));
 app.use(express.json({ limit: "1mb" }));
+
+// Vercel can invoke src/app.js directly, so connect lazily before database-backed routes.
+app.use("/api", async (req, _res, next) => {
+  // Keep database-free unit tests and intentionally database-free local API starts usable.
+  if (!process.env.MONGODB_URI && !isProduction) return next();
+  try {
+    const connected = await connectDatabase();
+    if (!connected) return next(new ApiError(503, "Database is not configured."));
+    return next();
+  } catch (error) {
+    console.error("Database connection unavailable for API request:", error.name || "Error");
+    return next(new ApiError(503, "Database is temporarily unavailable. Please try again."));
+  }
+});
 
 // Routes
 app.use("/api/auth", authRoutes);
