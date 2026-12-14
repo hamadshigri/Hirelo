@@ -4,6 +4,9 @@ import { Providers } from "./providers";
 export const metadata = {
   title: "Hirelo | Find your next opportunity",
   description: "Discover opportunities around your skills, experience, and career goals.",
+  icons: {
+    icon: "/favicon.png",
+  },
 };
 
 export default function RootLayout({ children }) {

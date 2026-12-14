@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowDown, ArrowRight, BriefcaseBusiness, Compass, Sparkles } from "lucide-react";
+import Image from "next/image";
+import { ArrowDown, ArrowRight, BriefcaseBusiness, Sparkles } from "lucide-react";
 
 export function Hero() {
   return (
@@ -11,10 +12,14 @@ export function Hero() {
 
       <nav className="mx-auto flex max-w-7xl items-center justify-between" aria-label="Main navigation">
         <Link href="/" className="flex items-center gap-2.5" aria-label="Hirelo home">
-          <span className="grid h-10 w-10 place-items-center rounded-2xl bg-slate-950 text-white shadow-lg shadow-slate-900/10">
-            <Compass className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <span className="text-xl font-bold tracking-tight text-slate-950">hirelo</span>
+          <Image
+            src="/hirelo-logo.png"
+            alt="Hirelo — Find, Apply, Get Hired"
+            width={2048}
+            height={704}
+            priority
+            className="h-12 w-[148px] object-contain object-left sm:w-[170px]"
+          />
         </Link>
         <div className="hidden items-center gap-8 text-sm font-medium text-slate-600 md:flex">
           <a href="#how-it-works" className="transition hover:text-slate-950">How it works</a>

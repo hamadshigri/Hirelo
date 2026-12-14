@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -128,7 +129,7 @@ function ProfileWizard({ user }) {
 
   return <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[280px_1fr]">
     <aside className="rounded-3xl bg-slate-950 p-6 text-white shadow-xl shadow-slate-900/10 lg:p-7">
-      <div className="mb-10 flex items-center gap-3"><div className="grid h-10 w-10 place-items-center rounded-2xl bg-indigo-500"><Sparkles size={20} /></div><div><p className="font-bold tracking-tight">Hirelo</p><p className="text-xs text-slate-400">Profile setup</p></div></div>
+      <div className="mb-10 flex items-center gap-3"><Image src="/favicon.png" alt="" width={40} height={40} className="rounded-xl" /><div><p className="font-bold tracking-tight">Hirelo</p><p className="text-xs text-slate-400">Profile setup</p></div></div>
       <p className="text-xs font-bold uppercase tracking-[.18em] text-indigo-300">Your profile</p>
       <h2 className="mt-3 text-2xl font-bold leading-tight">A little context goes a long way.</h2>
       <p className="mt-3 text-sm leading-6 text-slate-400">Help us find roles that fit your experience, strengths, and plans.</p>

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowRight, Compass } from "lucide-react";
+import Image from "next/image";
+import { ArrowRight } from "lucide-react";
 import { Hero } from "@/components/ui/Hero";
 import { Features } from "@/components/ui/Features";
 
@@ -26,7 +27,9 @@ export default function Home() {
       </section>
       <footer className="border-t border-slate-200/80 px-5 py-7 sm:px-8 lg:px-12">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 sm:flex-row">
-          <Link href="/" className="flex items-center gap-2 text-sm font-bold tracking-tight text-slate-800"><Compass className="h-4 w-4 text-indigo-600" aria-hidden="true" /> hirelo</Link>
+          <Link href="/" aria-label="Hirelo home" className="inline-flex items-center">
+            <Image src="/hirelo-logo.png" alt="Hirelo — Find, Apply, Get Hired" width={2048} height={704} className="h-10 w-[132px] object-contain object-left" />
+          </Link>
           <p className="text-center text-xs text-slate-500">Discover roles from external sources. Applications happen on the original job site.</p>
           <Link href="/login" className="text-sm font-medium text-slate-600 transition hover:text-indigo-700">Sign in</Link>
         </div>

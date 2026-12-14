@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/Button";
 import { api } from "@/lib/api";
 import { Briefcase, MapPin, Building, Sparkles, Search, ExternalLink, User, LogOut, RefreshCw, ChevronDown, Bookmark, BookmarkCheck } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { NotificationBell } from "@/components/ui/NotificationBell";
 import { MatchInsights } from "@/components/jobs/MatchInsights";
@@ -171,12 +172,13 @@ export default function DashboardPage() {
       <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-600/30">
-              <Sparkles className="w-6 h-6 text-white" />
-            </div>
-            <span className="text-xl font-bold tracking-tight text-slate-950">
-              Hirelo
-            </span>
+            <Image
+              src="/hirelo-logo.png"
+              alt="Hirelo — Find, Apply, Get Hired"
+              width={2048}
+              height={704}
+              className="h-11 w-[138px] object-contain object-left"
+            />
           </div>
 
           <div className="flex items-center space-x-4">
