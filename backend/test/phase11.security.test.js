@@ -83,9 +83,11 @@ test("state-changing requests reject untrusted browser origins and unknown route
 
 test("production auth cookies use secure cross-site settings", () => {
   const previousEnvironment = process.env.NODE_ENV;
+  const previousVercelEnvironment = process.env.VERCEL_ENV;
   const previousSameSite = process.env.COOKIE_SAME_SITE;
-  process.env.NODE_ENV = "production";
-  delete process.env.COOKIE_SAME_SITE;
+  delete process.env.NODE_ENV;
+  process.env.VERCEL_ENV = "production";
+  process.env.COOKIE_SAME_SITE = "lax";
   const response = { headers: {}, setHeader(name, value) { this.headers[name] = value; } };
   try {
     setAccessCookie(response, "test-token");
@@ -95,6 +97,8 @@ test("production auth cookies use secure cross-site settings", () => {
   } finally {
     if (previousEnvironment === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = previousEnvironment;
+    if (previousVercelEnvironment === undefined) delete process.env.VERCEL_ENV;
+    else process.env.VERCEL_ENV = previousVercelEnvironment;
     if (previousSameSite === undefined) delete process.env.COOKIE_SAME_SITE;
     else process.env.COOKIE_SAME_SITE = previousSameSite;
   }

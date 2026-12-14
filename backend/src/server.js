@@ -3,7 +3,8 @@ import app from "./app.js";
 import { connectDatabase } from "./config/database.js";
 
 const port = Number(process.env.PORT) || 5000;
-if (process.env.NODE_ENV === "production" && !process.env.MONGODB_URI) {
+const isProduction = process.env.NODE_ENV === "production" || process.env.VERCEL_ENV === "production";
+if (isProduction && !process.env.MONGODB_URI) {
   console.error("MONGODB_URI must be configured in production.");
   process.exit(1);
 }

@@ -13,7 +13,7 @@ import adminRoutes from "./modules/admin/admin.route.js";
 import { ApiError } from "./utils/ApiError.js";
 
 const app = express();
-const isProduction = process.env.NODE_ENV === "production";
+const isProduction = process.env.NODE_ENV === "production" || process.env.VERCEL_ENV === "production";
 const frontendUrlSetting = process.env.FRONTEND_URL ?? (isProduction ? "" : "http://localhost:3000");
 if (isProduction && !frontendUrlSetting) throw new Error("FRONTEND_URL must be configured for production.");
 const allowedOrigins = frontendUrlSetting

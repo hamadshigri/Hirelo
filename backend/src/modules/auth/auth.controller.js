@@ -4,10 +4,12 @@ import { ApiError } from "../../utils/ApiError.js";
 import { generateAccessToken } from "../../utils/jwt.js";
 
 function authCookieOptions() {
-  const sameSite = process.env.COOKIE_SAME_SITE || (process.env.NODE_ENV === "production" ? "none" : "lax");
+  const isProduction = process.env.NODE_ENV === "production" || process.env.VERCEL_ENV === "production";
+  // The deployed frontend and API use separate Vercel origins, so production auth cookies must be cross-site.
+  const sameSite = isProduction ? "none" : (process.env.COOKIE_SAME_SITE || "lax");
   return {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: isProduction,
     sameSite,
     path: "/",
   };
