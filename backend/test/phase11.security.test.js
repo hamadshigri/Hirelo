@@ -1,0 +1,162 @@
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import express from "express";
+import jwt from "jsonwebtoken";
+import app from "../src/app.js";
+import { User } from "../src/modules/users/user.model.js";
+import { setAccessCookie } from "../src/modules/auth/auth.controller.js";
+import { errorHandler } from "../src/middlewares/errorHandler.js";
+
+const testSecret = "hirelo-phase-eleven-test-secret-that-is-long-enough";
+const testUserId = "507f1f77bcf86cd799439011";
+const originalJwtSecret = process.env.JWT_SECRET;
+const originalFindById = User.findById;
+let server;
+let baseUrl;
+let mockedUser = { role: "user", isActive: true };
+
+process.env.JWT_SECRET = testSecret;
+User.findById = () => ({
+  select() { return this; },
+  async lean() { return mockedUser; },
+});
+
+before(async () => {
+  server = app.listen(0);
+  await new Promise((resolve) => server.once("listening", resolve));
+  baseUrl = `http://127.0.0.1:${server.address().port}`;
+});
+
+after(async () => {
+  User.findById = originalFindById;
+  if (originalJwtSecret === undefined) delete process.env.JWT_SECRET;
+  else process.env.JWT_SECRET = originalJwtSecret;
+  if (server) await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+});
+
+function token(role = "user") {
+  return jwt.sign({ userId: testUserId, role }, testSecret, { expiresIn: "5m" });
+}
+
+test("protected routes require a valid token and use the current database role", async () => {
+  const missing = await fetch(`${baseUrl}/api/admin/jobs`);
+  assert.equal(missing.status, 401);
+
+  mockedUser = { role: "user", isActive: true };
+  const ordinaryUser = await fetch(`${baseUrl}/api/admin/jobs`, { headers: { Authorization: `Bearer ${token("admin")}` } });
+  assert.equal(ordinaryUser.status, 403, "a stale admin role in the JWT must not grant access");
+
+  mockedUser = { role: "admin", isActive: false };
+  const disabledAdmin = await fetch(`${baseUrl}/api/admin/jobs`, { headers: { Authorization: `Bearer ${token("admin")}` } });
+  assert.equal(disabledAdmin.status, 401);
+
+  mockedUser = { role: "admin", isActive: true };
+  const malformedCookie = await fetch(`${baseUrl}/api/auth/me`, { headers: { Cookie: "hirelo_access=%E0%A4%A" } });
+  assert.equal(malformedCookie.status, 401, "malformed cookie encoding must not become a server error");
+});
+
+test("request validation never echoes submitted secret values", async () => {
+  const secret = `private-${"x".repeat(80)}`;
+  const response = await fetch(`${baseUrl}/api/auth/register`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: "valid@example.com", password: secret }),
+  });
+  const body = await response.json();
+  assert.equal(response.status, 400);
+  assert.equal(JSON.stringify(body).includes(secret), false);
+  assert.ok(body.errors.every((issue) => !Object.hasOwn(issue, "input")));
+});
+
+test("state-changing requests reject untrusted browser origins and unknown routes are JSON", async () => {
+  const blocked = await fetch(`${baseUrl}/api/auth/logout`, { method: "POST", headers: { Origin: "https://attacker.example" } });
+  assert.equal(blocked.status, 403);
+
+  const allowed = await fetch(`${baseUrl}/api/auth/logout`, { method: "POST", headers: { Origin: "http://localhost:3000" } });
+  assert.equal(allowed.status, 200);
+  assert.match(allowed.headers.get("set-cookie"), /HttpOnly/i);
+
+  const missing = await fetch(`${baseUrl}/api/no-such-route`);
+  assert.equal(missing.status, 404);
+  assert.equal((await missing.json()).message, "API route not found.");
+});
+
+test("production auth cookies use secure cross-site settings", () => {
+  const previousEnvironment = process.env.NODE_ENV;
+  const previousSameSite = process.env.COOKIE_SAME_SITE;
+  process.env.NODE_ENV = "production";
+  delete process.env.COOKIE_SAME_SITE;
+  const response = { headers: {}, setHeader(name, value) { this.headers[name] = value; } };
+  try {
+    setAccessCookie(response, "test-token");
+    assert.match(response.headers["Set-Cookie"], /HttpOnly/);
+    assert.match(response.headers["Set-Cookie"], /Secure/);
+    assert.match(response.headers["Set-Cookie"], /SameSite=None/);
+  } finally {
+    if (previousEnvironment === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousEnvironment;
+    if (previousSameSite === undefined) delete process.env.COOKIE_SAME_SITE;
+    else process.env.COOKIE_SAME_SITE = previousSameSite;
+  }
+});
+
+test("production API errors hide internals and malformed JSON details", async () => {
+  const previousEnvironment = process.env.NODE_ENV;
+  const originalConsoleError = console.error;
+  process.env.NODE_ENV = "production";
+  console.error = () => {};
+  const errorApp = express();
+  errorApp.get("/failure", (_req, _res, next) => next(new Error("database password leaked")));
+  errorApp.use(errorHandler);
+  const errorServer = errorApp.listen(0);
+  await new Promise((resolve) => errorServer.once("listening", resolve));
+  try {
+    const response = await fetch(`http://127.0.0.1:${errorServer.address().port}/failure`);
+    const body = await response.json();
+    assert.equal(response.status, 500);
+    assert.equal(body.message, "Internal Server Error");
+    assert.equal(JSON.stringify(body).includes("database password leaked"), false);
+    assert.equal(Object.hasOwn(body, "stack"), false);
+  } finally {
+    console.error = originalConsoleError;
+    if (previousEnvironment === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousEnvironment;
+    await new Promise((resolve, reject) => errorServer.close((error) => error ? reject(error) : resolve()));
+  }
+});
+
+test("invalid resume file types receive a controlled client error", async () => {
+  mockedUser = { role: "user", isActive: true };
+  const form = new FormData();
+  form.append("resume", new Blob(["not a PDF"], { type: "text/plain" }), "resume.txt");
+  const response = await fetch(`${baseUrl}/api/users/analyze-resume`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token()}` },
+    body: form,
+  });
+  const body = await response.json();
+  assert.equal(response.status, 415);
+  assert.equal(body.message, "Only PDF resumes are supported.");
+});
+
+test("AI and JSearch missing-key failures are graceful and do not make network calls", async () => {
+  const previousGeminiKey = process.env.GEMINI_API_KEY;
+  const previousRapidKey = process.env.RAPID_API_KEY;
+  process.env.GEMINI_API_KEY = "";
+  process.env.RAPID_API_KEY = "";
+  try {
+    const ai = await import(`../src/services/ai.service.js?phase11=${Date.now()}`);
+    await assert.rejects(ai.extractResumeData({ data: "", mimeType: "application/pdf" }), { statusCode: 503 });
+
+    const { searchWorldwideJobs } = await import("../src/services/jobSearch.service.js");
+    const result = await searchWorldwideJobs({ query: "software developer", location: "Pakistan" });
+    assert.deepEqual(result.jobs, []);
+    assert.equal(result.sources[0].status, "unavailable");
+    assert.match(result.sources[0].reason, /RAPID_API_KEY/);
+  } finally {
+    if (previousGeminiKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = previousGeminiKey;
+    if (previousRapidKey === undefined) delete process.env.RAPID_API_KEY;
+    else process.env.RAPID_API_KEY = previousRapidKey;
+  }
+});

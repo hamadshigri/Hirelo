@@ -1,0 +1,79 @@
+import mongoose from "mongoose";
+import { hashPassword, comparePassword } from "../../utils/password.js";
+
+const userSchema = new mongoose.Schema(
+  {
+    email: {
+      type: String,
+      required: true,
+      unique: true,
+      lowercase: true,
+      trim: true,
+    },
+    passwordHash: {
+      type: String,
+      required: true,
+      select: false,
+    },
+    role: {
+      type: String,
+      enum: ["user", "admin"],
+      default: "user",
+      index: true,
+    },
+    profile: {
+      fullName: String,
+      phone: String,
+      country: String,
+      city: String,
+      linkedinUrl: String,
+      githubUrl: String,
+      portfolioUrl: String,
+      title: String,
+      desiredTitles: [String],
+      yearsExperience: Number,
+      careerLevel: String,
+      employmentStatus: String,
+      skills: [String],
+      softSkills: [String],
+      programmingLanguages: [String],
+      frameworks: [String],
+      tools: [String],
+      education: String,
+      educationHistory: [{ degree: String, fieldOfStudy: String, institution: String, graduationYear: Number }],
+      workExperience: [{ company: String, title: String, employmentType: String, startDate: String, endDate: String, responsibilities: String }],
+      preferredLocation: String,
+      preferredType: { type: String, enum: ["remote", "on-site", "hybrid"] },
+      workModes: [String],
+      employmentTypes: [String],
+      preferredExperienceLevel: String,
+      expectedSalary: Number,
+      salaryCurrency: String,
+      resumeUrl: String,
+      summary: String,
+    },
+    isActive: {
+      type: Boolean,
+      default: true,
+      index: true,
+    },
+  },
+  { timestamps: true }
+);
+
+// Methods
+userSchema.methods.setPassword = async function (password) {
+  this.passwordHash = await hashPassword(password);
+};
+
+userSchema.methods.verifyPassword = async function (password) {
+  return comparePassword(password, this.passwordHash);
+};
+
+userSchema.methods.toSafeObject = function () {
+  const obj = this.toObject();
+  delete obj.passwordHash;
+  return obj;
+};
+
+export const User = mongoose.model("User", userSchema);
