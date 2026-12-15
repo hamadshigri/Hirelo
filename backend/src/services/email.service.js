@@ -1,6 +1,41 @@
+import { ApiError } from "../utils/ApiError.js";
+
 const escapeHtml = (value) => String(value || "").replace(/[&<>"']/g, (character) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
 }[character]));
+
+export async function sendTransactionalEmail({ to, subject, text, html }) {
+  const apiKey = process.env.SENDGRID_API_KEY;
+  const from = process.env.SENDGRID_FROM_EMAIL;
+  if (!apiKey || !from) {
+    throw new ApiError(503, "Email delivery is not configured.");
+  }
+
+  let response;
+  try {
+    response = await fetch("https://api.sendgrid.com/v3/mail/send", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: { email: from, name: "Hirelo" },
+        personalizations: [{ to: [{ email: to }], subject }],
+        content: [
+          { type: "text/plain", value: text },
+          { type: "text/html", value: html },
+        ],
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+  } catch (error) {
+    console.error("Transactional email could not be delivered:", error.name || "Error");
+    throw new ApiError(503, "Email delivery is temporarily unavailable.");
+  }
+
+  if (!response.ok) {
+    console.error("Transactional email provider rejected a message:", response.status);
+    throw new ApiError(503, "Email delivery is temporarily unavailable.");
+  }
+}
 
 function safeJobUrl(value) {
   try {

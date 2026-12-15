@@ -25,8 +25,8 @@ export function AuthCard({ mode = "login" }) {
     try {
       if (isRegister) {
         await register(email, password);
-        addToast("success", "Your account is ready. Let’s set up your profile.");
-        router.push("/onboarding");
+        addToast("success", "Check your inbox for a verification link.");
+        router.push("/verify-email");
       } else {
         const user = await login(email, password);
         addToast("success", "Welcome back!");
@@ -66,7 +66,9 @@ export function AuthCard({ mode = "login" }) {
         <div>
           <div className="mb-2 flex items-center justify-between gap-3">
             <label htmlFor="password" className="text-sm font-semibold text-slate-700">Password</label>
-            {isRegister && <span className="text-xs text-slate-400">At least 8 characters</span>}
+            {isRegister
+              ? <span className="text-xs text-slate-400">At least 8 characters</span>
+              : <Link href="/forgot-password" className="text-xs font-semibold text-indigo-700 hover:text-indigo-900">Forgot password?</Link>}
           </div>
           <div className="relative">
             <LockKeyhole className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
@@ -88,6 +90,12 @@ export function AuthCard({ mode = "login" }) {
           {isRegister ? "Sign in" : "Create an account"}
         </Link>
       </p>
+      {!isRegister && (
+        <p className="mt-3 text-center text-sm text-slate-500">
+          Need a verification link?{" "}
+          <Link href="/verify-email" className="font-semibold text-indigo-700 transition hover:text-indigo-900">Resend it</Link>
+        </p>
+      )}
       <p className="mt-5 border-t border-slate-100 pt-5 text-center text-xs leading-5 text-slate-400">By continuing, you agree to use Hirelo to discover roles and apply through their original source.</p>
     </section>
   );

@@ -10,6 +10,28 @@ const userSchema = new mongoose.Schema(
       lowercase: true,
       trim: true,
     },
+    emailVerified: {
+      type: Boolean,
+      default: true,
+    },
+    emailVerificationTokenHash: {
+      type: String,
+      index: true,
+      select: false,
+    },
+    emailVerificationTokenExpiresAt: {
+      type: Date,
+      select: false,
+    },
+    passwordResetTokenHash: {
+      type: String,
+      index: true,
+      select: false,
+    },
+    passwordResetTokenExpiresAt: {
+      type: Date,
+      select: false,
+    },
     passwordHash: {
       type: String,
       required: true,
@@ -87,6 +109,10 @@ userSchema.methods.verifyPassword = async function (password) {
 userSchema.methods.toSafeObject = function () {
   const obj = this.toObject();
   delete obj.passwordHash;
+  delete obj.emailVerificationTokenHash;
+  delete obj.emailVerificationTokenExpiresAt;
+  delete obj.passwordResetTokenHash;
+  delete obj.passwordResetTokenExpiresAt;
   if (obj.billing) {
     delete obj.billing.stripeCustomerId;
     delete obj.billing.stripeSubscriptionId;

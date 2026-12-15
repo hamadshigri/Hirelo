@@ -14,7 +14,7 @@ export default function PrivacyPage() {
       <section>
         <h2>1. Information we collect</h2>
         <ul>
-          <li><strong>Account information:</strong> email address, password hash, account role, and account status.</li>
+          <li><strong>Account information:</strong> email address, password hash, email verification status, account role, and account status.</li>
           <li><strong>Career profile:</strong> information you choose to add, such as your name, location, skills, experience, education, work preferences, career summary, and resume-derived details.</li>
           <li><strong>Activity and preferences:</strong> job searches, saved listings, application stages and notes, alert criteria, and notification settings.</li>
           <li><strong>Subscription information:</strong> plan, subscription status, billing dates, and Stripe customer or subscription identifiers. Stripe processes payment-card details; Hirelo does not store your full card number.</li>
@@ -36,7 +36,7 @@ export default function PrivacyPage() {
           <li>Vercel hosts the website and backend API.</li>
           <li>Stripe processes Checkout, subscription billing, and the customer billing portal.</li>
           <li>Google Gemini processes a resume PDF when you request resume analysis.</li>
-          <li>SendGrid may deliver job-alert emails when email alerts are configured and enabled.</li>
+          <li>SendGrid may deliver job-alert emails when enabled, and account verification or password-reset emails.</li>
           <li>JSearch through RapidAPI may receive search terms and location criteria used for worldwide job search.</li>
         </ul>
         <p className="mt-3">Job listings may also be supplied by external job sources. When you follow a listing, the destination site may collect information under its own privacy policy. Providers may process information in locations where they operate.</p>
