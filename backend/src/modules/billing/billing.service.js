@@ -213,7 +213,7 @@ export async function changeSubscriptionPlanImmediately(stripe, {
         : {
           items: [{ id: subscriptionItem.id, price: newPrice.id }],
           cancel_at_period_end: false,
-          billing_cycle_anchor: "now",
+          billing_cycle_anchor: { type: "now" },
           proration_behavior: "always_invoice",
           payment_behavior: "error_if_incomplete",
           metadata,

@@ -105,7 +105,7 @@ test("a canceled paid plan changes immediately with prorated billing", async () 
 
   assert.equal(result.resumed, false);
   assert.equal(subscriptionUpdate.cancel_at_period_end, false);
-  assert.equal(subscriptionUpdate.billing_cycle_anchor, "now");
+  assert.deepEqual(subscriptionUpdate.billing_cycle_anchor, { type: "now" });
   assert.equal(subscriptionUpdate.proration_behavior, "always_invoice");
   assert.equal(subscriptionUpdate.payment_behavior, "error_if_incomplete");
   assert.deepEqual(subscriptionUpdate.items, [{ id: "si_weekly", price: "price_monthly" }]);
@@ -176,7 +176,7 @@ test("an active subscription can switch plans even when cancellation is not sche
   });
 
   assert.equal(result.resumed, false);
-  assert.equal(subscriptionUpdate.billing_cycle_anchor, "now");
+  assert.deepEqual(subscriptionUpdate.billing_cycle_anchor, { type: "now" });
   assert.equal(subscriptionUpdate.proration_behavior, "always_invoice");
   assert.equal(subscriptionUpdate.items[0].price, "price_monthly");
 });
