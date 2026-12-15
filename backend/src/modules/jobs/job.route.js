@@ -4,6 +4,7 @@ import { getJobSync, getMatchedJobs, getJobById, syncJobs, syncJobsFromSchedule,
 import { validate } from "../../middlewares/validate.js";
 import { z } from "zod";
 import { rateLimit } from "express-rate-limit";
+import { requireJobAccess } from "../billing/billing.middleware.js";
 
 const router = express.Router();
 const jobSyncLimit = rateLimit({ windowMs: 60 * 60 * 1000, limit: 1, standardHeaders: "draft-8", legacyHeaders: false });
@@ -35,8 +36,8 @@ const worldwideSearchRequest = z.object({
 router.get("/admin/sync/status", authenticate, requireAdmin, getJobSync);
 router.post("/admin/sync", authenticate, requireAdmin, jobSyncLimit, syncJobs);
 router.get("/cron/sync", syncJobsFromSchedule);
-router.post("/search-worldwide", authenticate, worldwideSearchLimit, validate(worldwideSearchRequest), searchWorldwide);
-router.route("/matched").get(authenticate, validate(jobsQuery), getMatchedJobs);
-router.route("/:id").get(authenticate, getJobById);
+router.post("/search-worldwide", authenticate, requireJobAccess, worldwideSearchLimit, validate(worldwideSearchRequest), searchWorldwide);
+router.route("/matched").get(authenticate, requireJobAccess, validate(jobsQuery), getMatchedJobs);
+router.route("/:id").get(authenticate, requireJobAccess, getJobById);
 
 export default router;

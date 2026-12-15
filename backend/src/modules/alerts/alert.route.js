@@ -2,6 +2,7 @@ import express from "express";
 import { z } from "zod";
 import { authenticate } from "../../middlewares/auth.js";
 import { validate } from "../../middlewares/validate.js";
+import { requireJobAccess } from "../billing/billing.middleware.js";
 import { createAlert, deleteAlert, listAlerts, updateAlert } from "./alert.controller.js";
 
 const router = express.Router();
@@ -20,7 +21,7 @@ const updateSchema = z.object({
 const idSchema = z.object({ params: z.object({ id: z.string().regex(/^[a-f\d]{24}$/i) }) });
 
 router.get("/", authenticate, listAlerts);
-router.post("/", authenticate, validate(createSchema), createAlert);
+router.post("/", authenticate, requireJobAccess, validate(createSchema), createAlert);
 router.patch("/:id", authenticate, validate(updateSchema), updateAlert);
 router.delete("/:id", authenticate, validate(idSchema), deleteAlert);
 

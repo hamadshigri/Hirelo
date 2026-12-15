@@ -57,6 +57,17 @@ const userSchema = new mongoose.Schema(
       default: true,
       index: true,
     },
+    billing: {
+      trialStartedAt: Date,
+      trialEndsAt: Date,
+      stripeCustomerId: String,
+      stripeSubscriptionId: String,
+      plan: { type: String, enum: ["weekly", "monthly", "yearly"] },
+      subscriptionStatus: { type: String, default: "none" },
+      currentPeriodEnd: Date,
+      cancelAtPeriodEnd: { type: Boolean, default: false },
+      lastStripeEventAt: Date,
+    },
   },
   { timestamps: true }
 );
@@ -73,6 +84,11 @@ userSchema.methods.verifyPassword = async function (password) {
 userSchema.methods.toSafeObject = function () {
   const obj = this.toObject();
   delete obj.passwordHash;
+  if (obj.billing) {
+    delete obj.billing.stripeCustomerId;
+    delete obj.billing.stripeSubscriptionId;
+    delete obj.billing.lastStripeEventAt;
+  }
   return obj;
 };
 

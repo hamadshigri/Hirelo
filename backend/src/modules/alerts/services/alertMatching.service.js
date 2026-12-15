@@ -2,6 +2,7 @@ import { JobAlert } from "../alert.model.js";
 import { Notification } from "../../notifications/notification.model.js";
 import { User } from "../../users/user.model.js";
 import { sendJobAlertEmail } from "../../../services/email.service.js";
+import { getBillingAccess } from "../../billing/billing.service.js";
 
 const normalize = (value) => String(value || "").toLowerCase().replace(/[^a-z0-9+#.]+/g, " ").replace(/\s+/g, " ").trim();
 const containsPhrase = (text, phrase) => ` ${normalize(text)} `.includes(` ${normalize(phrase)} `);
@@ -60,7 +61,17 @@ export async function notifyAlertMatches(alerts, jobs) {
   return operations.length;
 }
 
+export function filterAlertsForEntitledUsers(alerts, users, now = new Date()) {
+  const entitledUserIds = new Set(
+    users.filter((user) => getBillingAccess(user, now).hasJobAccess).map((user) => String(user._id))
+  );
+  return alerts.filter((alert) => entitledUserIds.has(String(alert.user)));
+}
+
 export async function notifyActiveAlertsForJobs(jobs) {
   const alerts = await JobAlert.find({ isActive: true }).lean();
-  return notifyAlertMatches(alerts, jobs);
+  if (!alerts.length) return 0;
+  const userIds = [...new Set(alerts.map((alert) => String(alert.user)))];
+  const users = await User.find({ _id: { $in: userIds } }).select("role billing").lean();
+  return notifyAlertMatches(filterAlertsForEntitledUsers(alerts, users), jobs);
 }

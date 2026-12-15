@@ -2,6 +2,7 @@ import { User } from "../users/user.model.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { ApiError } from "../../utils/ApiError.js";
 import { generateAccessToken } from "../../utils/jwt.js";
+import { TRIAL_DURATION_MS } from "../billing/billing.service.js";
 
 function authCookieOptions() {
   const isProduction = process.env.NODE_ENV === "production" || process.env.VERCEL_ENV === "production";
@@ -49,7 +50,15 @@ export const register = asyncHandler(async (req, res) => {
     throw new ApiError(400, "User already exists");
   }
 
-  const user = new User({ email });
+  const trialStartedAt = new Date();
+  const user = new User({
+    email,
+    billing: {
+      trialStartedAt,
+      trialEndsAt: new Date(trialStartedAt.getTime() + TRIAL_DURATION_MS),
+      subscriptionStatus: "none",
+    },
+  });
   await user.setPassword(password);
   await user.save();
 

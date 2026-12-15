@@ -3,6 +3,7 @@ import { after, before, test } from "node:test";
 import express from "express";
 import jwt from "jsonwebtoken";
 import app from "../src/app.js";
+import { Job } from "../src/modules/jobs/job.model.js";
 import { User } from "../src/modules/users/user.model.js";
 import { setAccessCookie } from "../src/modules/auth/auth.controller.js";
 import { errorHandler } from "../src/middlewares/errorHandler.js";
@@ -11,6 +12,7 @@ const testSecret = "hirelo-phase-eleven-test-secret-that-is-long-enough";
 const testUserId = "507f1f77bcf86cd799439011";
 const originalJwtSecret = process.env.JWT_SECRET;
 const originalFindById = User.findById;
+const originalJobFind = Job.find;
 let server;
 let baseUrl;
 let mockedUser = { role: "user", isActive: true };
@@ -29,6 +31,7 @@ before(async () => {
 
 after(async () => {
   User.findById = originalFindById;
+  Job.find = originalJobFind;
   if (originalJwtSecret === undefined) delete process.env.JWT_SECRET;
   else process.env.JWT_SECRET = originalJwtSecret;
   if (server) await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
@@ -53,6 +56,46 @@ test("protected routes require a valid token and use the current database role",
   mockedUser = { role: "admin", isActive: true };
   const malformedCookie = await fetch(`${baseUrl}/api/auth/me`, { headers: { Cookie: "hirelo_access=%E0%A4%A" } });
   assert.equal(malformedCookie.status, 401, "malformed cookie encoding must not become a server error");
+});
+
+test("expired trials are blocked from listings while an active trial can browse", async () => {
+  const expiredAt = new Date(Date.now() - 60_000);
+  let billingUser = {
+    _id: testUserId,
+    role: "user",
+    isActive: true,
+    profile: { skills: ["JavaScript"] },
+    billing: { trialStartedAt: new Date(expiredAt.getTime() - 3 * 24 * 60 * 60 * 1000), trialEndsAt: expiredAt, subscriptionStatus: "none" },
+  };
+  User.findById = () => ({
+    select() { return this; },
+    lean() { return Promise.resolve({ role: billingUser.role, isActive: billingUser.isActive }); },
+    then(resolve, reject) { return Promise.resolve(billingUser).then(resolve, reject); },
+  });
+  Job.find = () => ({
+    sort() { return this; },
+    limit() { return this; },
+    async lean() { return []; },
+  });
+  const headers = { Authorization: `Bearer ${token()}`, "Content-Type": "application/json" };
+
+  const expiredListing = await fetch(`${baseUrl}/api/jobs/matched`, { headers });
+  assert.equal(expiredListing.status, 402);
+
+  const expiredSearch = await fetch(`${baseUrl}/api/jobs/search-worldwide`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ query: "developer" }),
+  });
+  assert.equal(expiredSearch.status, 402);
+
+  billingUser = {
+    ...billingUser,
+    billing: { ...billingUser.billing, trialEndsAt: new Date(Date.now() + 60_000) },
+  };
+  const activeTrialListing = await fetch(`${baseUrl}/api/jobs/matched`, { headers });
+  assert.equal(activeTrialListing.status, 200);
+  assert.deepEqual((await activeTrialListing.json()).data.jobs, []);
 });
 
 test("request validation never echoes submitted secret values", async () => {

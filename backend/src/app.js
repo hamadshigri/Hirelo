@@ -10,6 +10,7 @@ import notificationRoutes from "./modules/notifications/notification.route.js";
 import trackerRoutes from "./modules/tracker/tracker.route.js";
 import alertRoutes from "./modules/alerts/alert.route.js";
 import adminRoutes from "./modules/admin/admin.route.js";
+import billingRoutes from "./modules/billing/billing.route.js";
 import { ApiError } from "./utils/ApiError.js";
 
 const app = express();
@@ -47,6 +48,7 @@ app.use(cors({
   },
   credentials: true,
 }));
+app.use("/api/billing/webhook", express.raw({ type: "application/json", limit: "1mb" }));
 app.use(express.json({ limit: "1mb" }));
 
 // Vercel can invoke src/app.js directly, so connect lazily before database-backed routes.
@@ -70,6 +72,7 @@ app.use("/api/jobs", jobRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/tracker", trackerRoutes);
 app.use("/api/alerts", alertRoutes);
+app.use("/api/billing", billingRoutes);
 app.use("/api/admin", adminRoutes);
 app.get("/api/health", (_request, response) => {
   response.json({ data: {

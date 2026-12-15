@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/Button";
 import { api } from "@/lib/api";
-import { Briefcase, MapPin, Building, Sparkles, Search, ExternalLink, User, LogOut, RefreshCw, ChevronDown, Bookmark, BookmarkCheck } from "lucide-react";
+import { Briefcase, MapPin, Building, Sparkles, Search, ExternalLink, User, LogOut, RefreshCw, ChevronDown, Bookmark, BookmarkCheck, CreditCard } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { NotificationBell } from "@/components/ui/NotificationBell";
@@ -44,6 +44,8 @@ export default function DashboardPage() {
   const [savingJobKey, setSavingJobKey] = useState("");
   const [saveMessage, setSaveMessage] = useState("");
   const [trackerStats, setTrackerStats] = useState({ saved: 0, applications: 0 });
+  const [billingStatus, setBillingStatus] = useState(null);
+  const [billingError, setBillingError] = useState("");
 
   useEffect(() => {
     if (authLoading) return;
@@ -55,9 +57,18 @@ export default function DashboardPage() {
     let cancelled = false;
     const loadDashboard = async () => {
       try {
+        const billingResponse = await api.get("/api/billing/status");
+        const currentBilling = billingResponse.data.data.billing;
+        if (cancelled) return;
+        setBillingStatus(currentBilling);
+        setBillingError("");
         const [jobsResponse, notificationsResponse, trackerResponse] = await Promise.all([
-          api.get("/api/jobs/matched", { params: { page, limit: 10, sort: sortOrder, ...(appliedSearch ? { search: appliedSearch } : {}), ...(typeFilter ? { type: typeFilter } : {}), ...(employmentTypeFilter ? { employmentType: employmentTypeFilter } : {}), ...(experienceFilter ? { experienceLevel: experienceFilter } : {}), ...(sourceFilter ? { source: sourceFilter } : {}), ...(locationFilter ? { location: locationFilter } : {}), ...(daysFilter ? { days: daysFilter } : {}) } }),
-          api.get("/api/notifications/unread/count"),
+          currentBilling.hasJobAccess
+            ? api.get("/api/jobs/matched", { params: { page, limit: 10, sort: sortOrder, ...(appliedSearch ? { search: appliedSearch } : {}), ...(typeFilter ? { type: typeFilter } : {}), ...(employmentTypeFilter ? { employmentType: employmentTypeFilter } : {}), ...(experienceFilter ? { experienceLevel: experienceFilter } : {}), ...(sourceFilter ? { source: sourceFilter } : {}), ...(locationFilter ? { location: locationFilter } : {}), ...(daysFilter ? { days: daysFilter } : {}) } })
+            : Promise.resolve({ data: { data: { jobs: [], total: 0, totalPages: 1 } } }),
+          currentBilling.hasJobAccess
+            ? api.get("/api/notifications/unread/count")
+            : Promise.resolve({ data: { data: { unreadCount: 0 } } }),
           api.get("/api/tracker"),
         ]);
         if (cancelled) return;
@@ -68,8 +79,15 @@ export default function DashboardPage() {
         const trackerEntries = trackerResponse.data.data.entries || [];
         setSavedJobKeys(new Set(trackerEntries.filter((entry) => entry.isSaved).map((entry) => entry.jobKey)));
         setTrackerStats({ saved: trackerEntries.filter((entry) => entry.isSaved).length, applications: trackerEntries.filter((entry) => entry.status !== "saved").length });
+        if (!currentBilling.hasJobAccess) {
+          setWebJobs([]);
+          setWebSearchMessage("");
+        }
       } catch (error) {
-        if (!cancelled) console.error("Failed to load dashboard:", error);
+        if (!cancelled) {
+          setBillingError(error.message || "Could not load subscription status.");
+          console.error("Failed to load dashboard:", error);
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -80,6 +98,52 @@ export default function DashboardPage() {
       cancelled = true;
     };
   }, [authLoading, user, router, typeFilter, employmentTypeFilter, experienceFilter, sourceFilter, locationFilter, daysFilter, sortOrder, appliedSearch, page, refreshKey]);
+
+  useEffect(() => {
+    if (authLoading || !user) return undefined;
+    const timer = window.setInterval(async () => {
+      try {
+        const response = await api.get("/api/billing/status");
+        const nextBilling = response.data.data.billing;
+        setBillingStatus(nextBilling);
+        if (!nextBilling.hasJobAccess) {
+          setJobs([]);
+          setWebJobs([]);
+          setTotalJobs(0);
+          setTotalPages(1);
+        }
+      } catch (error) {
+        console.error("Could not refresh subscription status:", error);
+      }
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [authLoading, user]);
+
+  useEffect(() => {
+    const expiry = billingStatus?.isTrialing
+      ? billingStatus.trialEndsAt
+      : billingStatus?.cancelAtPeriodEnd
+        ? billingStatus.currentPeriodEnd
+        : null;
+    if (!expiry) return undefined;
+
+    const timeout = window.setTimeout(() => {
+      setBillingStatus((current) => current ? {
+        ...current,
+        hasJobAccess: false,
+        hasPaidSubscription: false,
+        isTrialing: false,
+        status: "expired",
+        cancelAtPeriodEnd: false,
+        currentPeriodEnd: null,
+      } : current);
+      setJobs([]);
+      setWebJobs([]);
+      setTotalJobs(0);
+      setTotalPages(1);
+    }, Math.max(0, new Date(expiry).getTime() - Date.now()));
+    return () => window.clearTimeout(timeout);
+  }, [billingStatus?.cancelAtPeriodEnd, billingStatus?.currentPeriodEnd, billingStatus?.isTrialing, billingStatus?.trialEndsAt]);
 
   const handleSearchSubmit = (event) => {
     event.preventDefault();
@@ -92,6 +156,10 @@ export default function DashboardPage() {
   };
 
   const searchWorldwide = async () => {
+    if (!billingStatus?.hasJobAccess) {
+      setWebSearchMessage("Choose a plan to access job listings.");
+      return;
+    }
     const query = search.trim();
     if (query.length < 2) {
       setWebSearchMessage("Enter a job title or skill first.");
@@ -203,13 +271,16 @@ export default function DashboardPage() {
                 <Link role="menuitem" href="/onboarding" onClick={() => setAccountMenuOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-slate-700 transition hover:bg-slate-50 hover:text-indigo-700">
                   <User className="h-4 w-4" /> Edit Profile
                 </Link>
+                <Link role="menuitem" href="/pricing" onClick={() => setAccountMenuOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-slate-700 transition hover:bg-slate-50 hover:text-indigo-700">
+                  <CreditCard className="h-4 w-4" /> Plans &amp; billing
+                </Link>
                 <div className="my-1 border-t border-slate-100" />
                 <button role="menuitem" type="button" onClick={() => { setAccountMenuOpen(false); logout(); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-slate-700 transition hover:bg-red-50 hover:text-red-700">
                   <LogOut className="h-4 w-4" /> Logout
                 </button>
               </div>}
             </div>
-            <NotificationBell unreadCount={unreadNotifications} onUnreadCountChange={setUnreadNotifications} />
+            {billingStatus?.hasJobAccess && <NotificationBell unreadCount={unreadNotifications} onUnreadCountChange={setUnreadNotifications} />}
           </div>
         </div>
       </header>
@@ -218,8 +289,14 @@ export default function DashboardPage() {
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-8 px-4 py-8 sm:px-6 lg:px-8">
         <section className="overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-700 via-indigo-600 to-violet-600 p-6 text-white shadow-lg shadow-indigo-900/10 sm:p-8">
           <div className="flex flex-wrap items-start justify-between gap-5"><div><p className="text-sm font-medium text-indigo-100">Your career workspace</p><h1 className="mt-1 text-2xl font-bold sm:text-3xl">Welcome{profile.fullName ? `, ${profile.fullName.split(" ")[0]}` : " back"}</h1><p className="mt-2 max-w-xl text-sm leading-6 text-indigo-100">Discover roles that fit your profile, save opportunities, and keep your applications organized.</p></div><Link href="/onboarding" className="rounded-xl border border-white/30 bg-white/10 px-4 py-2.5 text-sm font-semibold transition hover:bg-white/20">{profileCompletion < 100 ? "Complete your profile" : "Edit profile"}</Link></div>
-          <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">{[["Profile complete", `${profileCompletion}%`], ["Recommended jobs", totalJobs], ["Saved jobs", trackerStats.saved], ["Applications", trackerStats.applications]].map(([label, value]) => <div key={label} className="rounded-xl border border-white/15 bg-white/10 p-4"><p className="text-xs font-medium text-indigo-100">{label}</p><p className="mt-1 text-2xl font-bold">{value}</p></div>)}</div>
+          <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">{[["Profile complete", `${profileCompletion}%`], ["Recommended jobs", billingStatus?.hasJobAccess ? totalJobs : billingStatus ? "Locked" : "…"], ["Saved jobs", trackerStats.saved], ["Applications", trackerStats.applications]].map(([label, value]) => <div key={label} className="rounded-xl border border-white/15 bg-white/10 p-4"><p className="text-xs font-medium text-indigo-100">{label}</p><p className="mt-1 text-2xl font-bold">{value}</p></div>)}</div>
         </section>
+        {billingStatus?.isTrialing && (
+          <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
+            <span>Your 3-day free trial ends {new Date(billingStatus.trialEndsAt).toLocaleDateString()}. Choose a plan to keep job access after your trial.</span>
+            <Link href="/pricing" className="font-semibold underline underline-offset-2">View plans</Link>
+          </section>
+        )}
         {/* Profile incomplete warning */}
         {!hasProfile && (
           <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-6 sm:flex-row">
@@ -233,6 +310,23 @@ export default function DashboardPage() {
           </div>
         )}
 
+        {!billingStatus && billingError ? (
+          <section role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-900">
+            <h2 className="text-lg font-semibold">Could not check your plan</h2>
+            <p className="mt-1 text-sm">{billingError}</p>
+            <Button type="button" className="mt-4" onClick={() => { setLoading(true); setRefreshKey((key) => key + 1); }}>Try again</Button>
+          </section>
+        ) : !billingStatus ? (
+          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Checking your job access…</div>
+        ) : !billingStatus.hasJobAccess ? (
+          <section className="rounded-2xl border border-indigo-200 bg-white p-8 text-center shadow-sm">
+            <p className="text-sm font-semibold uppercase tracking-wide text-indigo-600">Hirelo membership</p>
+            <h2 className="mt-2 text-2xl font-bold text-slate-950">Choose a plan to view job listings</h2>
+            <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-600">Your profile and saved applications remain available. Subscribe to unlock profile-matched jobs and worldwide search.</p>
+            <Link href="/pricing" className="mt-5 inline-flex rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700">See plans</Link>
+          </section>
+        ) : (
+          <>
         {/* Search & Filters */}
         <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           {saveMessage && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{saveMessage}</p>}
@@ -394,8 +488,10 @@ export default function DashboardPage() {
         )}
 
         {!loading && jobs.length > 0 && totalPages > 1 && <nav aria-label="Job results pages" className="flex items-center justify-center gap-4"><Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => { setLoading(true); setPage((current) => current - 1); }}>Previous</Button><span className="text-sm text-slate-600">Page {page} of {totalPages}</span><Button variant="secondary" size="sm" disabled={page >= totalPages} onClick={() => { setLoading(true); setPage((current) => current + 1); }}>Next</Button></nav>}
+          </>
+        )}
 
-        <JobAlerts />
+        <JobAlerts canCreate={Boolean(billingStatus?.hasJobAccess)} />
       </main>
     </div>
   );
