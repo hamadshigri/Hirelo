@@ -193,7 +193,10 @@ test("AI and JSearch missing-key failures are graceful and do not make network c
   process.env.RAPID_API_KEY = "";
   try {
     const ai = await import(`../src/services/ai.service.js?phase11=${Date.now()}`);
-    await assert.rejects(ai.extractResumeData({ data: "", mimeType: "application/pdf" }), { statusCode: 503 });
+    await assert.rejects(ai.extractResumeData({ data: "", mimeType: "application/pdf" }), {
+      statusCode: 503,
+      message: "Resume analysis is not configured on the server.",
+    });
 
     const { searchWorldwideJobs } = await import("../src/services/jobSearch.service.js");
     const result = await searchWorldwideJobs({ query: "software developer", location: "Pakistan" });

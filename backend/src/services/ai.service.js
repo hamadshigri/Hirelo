@@ -1,5 +1,6 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { z } from "zod";
+import { ApiError } from "../utils/ApiError.js";
 
 const apiKey = process.env.GEMINI_API_KEY || "";
 const profileSchema = z.object({
@@ -25,9 +26,7 @@ const profileSchema = z.object({
 
 export async function extractResumeData({ data, mimeType }) {
   if (!apiKey) {
-    const error = new Error("Resume analysis is not configured. Add GEMINI_API_KEY to the backend environment.");
-    error.statusCode = 503;
-    throw error;
+    throw new ApiError(503, "Resume analysis is not configured on the server.");
   }
 
   try {
@@ -45,10 +44,18 @@ export async function extractResumeData({ data, mimeType }) {
     const response = await result.response;
     return profileSchema.parse(JSON.parse(response.text()));
   } catch (error) {
-    console.error("Resume analysis failed:", error.message);
-    const failure = new Error("Could not analyze this resume. Check the PDF and try again.");
-    failure.statusCode = 422;
-    throw failure;
+    const status = Number(error.status || error.statusCode);
+    console.error("Resume analysis failed:", { name: error.name || "Error", status: Number.isFinite(status) ? status : undefined });
+    if (status === 401 || status === 403 || status === 404) {
+      throw new ApiError(503, "Resume analysis is unavailable because its AI service configuration needs attention.");
+    }
+    if (status === 429) {
+      throw new ApiError(503, "Resume analysis is temporarily unavailable due to service limits. Try again later.");
+    }
+    if (status >= 500) {
+      throw new ApiError(503, "The resume analysis service is temporarily unavailable. Try again later.");
+    }
+    throw new ApiError(422, "Could not analyze this PDF. Use a readable PDF and try again.");
   }
 }
 

@@ -23,6 +23,9 @@ api.interceptors.response.use(
     const body = error.response?.data;
     const message = body?.message
       || (error.response ? `Hirelo API request failed (${error.response.status}).` : "Cannot reach the Hirelo API. Check that the backend is running and its CORS origin matches this page.");
-    return Promise.reject(new Error(message));
+    const apiError = new Error(message);
+    apiError.response = error.response;
+    apiError.status = error.response?.status;
+    return Promise.reject(apiError);
   }
 );

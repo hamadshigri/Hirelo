@@ -32,7 +32,7 @@ export const analyzeResume = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Resume file is required");
   }
 
-  if (req.file.mimetype !== "application/pdf" || !req.file.buffer.subarray(0, 5).equals(Buffer.from("%PDF-"))) {
+  if (!req.file.buffer.subarray(0, 5).equals(Buffer.from("%PDF-"))) {
     throw new ApiError(415, "Upload a valid PDF resume.");
   }
 

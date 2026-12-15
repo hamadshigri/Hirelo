@@ -77,7 +77,7 @@ function ProfileWizard({ user }) {
       setResumeAnalysis(response.data.data.aiData);
       addToast("success", "Resume analyzed. Review the extracted details before applying them.");
     } catch (error) {
-      addToast("error", error.response?.data?.message || "Resume analysis failed. Please check the file and try again.");
+      addToast("error", error.message || "Resume analysis failed. Please check the file and try again.");
     } finally { setResumeLoading(false); }
   };
 
