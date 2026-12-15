@@ -85,12 +85,19 @@ export function getFrontendOrigin() {
   return (process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0].trim();
 }
 
+export function getStripeCurrentPeriodEnd(subscription) {
+  const periodEnd = subscription.current_period_end
+    ?? subscription.items?.data?.[0]?.current_period_end;
+  return Number.isFinite(periodEnd) && periodEnd > 0 ? periodEnd : null;
+}
+
 export async function syncStripeSubscription(subscription, eventCreatedAt) {
   const customerId = typeof subscription.customer === "string" ? subscription.customer : subscription.customer?.id;
   const userId = subscription.metadata?.userId;
   const plan = Object.hasOwn(BILLING_PLANS, subscription.metadata?.plan) ? subscription.metadata.plan : undefined;
-  const currentPeriodEnd = subscription.current_period_end
-    ? new Date(subscription.current_period_end * 1000)
+  const periodEnd = getStripeCurrentPeriodEnd(subscription);
+  const currentPeriodEnd = periodEnd
+    ? new Date(periodEnd * 1000)
     : null;
   const eventTime = new Date(eventCreatedAt * 1000);
   if (!customerId) {
@@ -173,9 +180,10 @@ export async function changeSubscriptionPlanImmediately(stripe, {
     expand: ["schedule", "items.data.price"],
   });
   const nowSeconds = Math.floor(now.getTime() / 1000);
+  const periodEnd = getStripeCurrentPeriodEnd(subscription);
   if (!["active", "trialing"].includes(subscription.status)
-    || !subscription.current_period_end
-    || subscription.current_period_end <= nowSeconds) {
+    || !periodEnd
+    || periodEnd <= nowSeconds) {
     throw new ApiError(409, "A plan can only be changed while a paid subscription is active.");
   }
 

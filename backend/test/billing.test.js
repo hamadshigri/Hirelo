@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BILLING_PLANS, changeSubscriptionPlanImmediately, getBillingAccess } from "../src/modules/billing/billing.service.js";
+import { BILLING_PLANS, changeSubscriptionPlanImmediately, getBillingAccess, getStripeCurrentPeriodEnd } from "../src/modules/billing/billing.service.js";
 import { filterAlertsForEntitledUsers } from "../src/modules/alerts/services/alertMatching.service.js";
 
 const now = new Date("2026-12-14T12:00:00.000Z");
@@ -48,6 +48,17 @@ test("the three recurring plans use the requested USD prices and intervals", () 
   );
 });
 
+test("Stripe billing period end falls back to the subscription item for current API versions", () => {
+  const itemPeriodEnd = Math.floor(now.getTime() / 1000) + 60;
+  assert.equal(getStripeCurrentPeriodEnd({
+    items: { data: [{ current_period_end: itemPeriodEnd }] },
+  }), itemPeriodEnd);
+  assert.equal(getStripeCurrentPeriodEnd({
+    current_period_end: itemPeriodEnd + 60,
+    items: { data: [{ current_period_end: itemPeriodEnd }] },
+  }), itemPeriodEnd + 60);
+});
+
 test("a canceled paid plan changes immediately with prorated billing", async () => {
   let subscriptionUpdate;
   const stripe = {
@@ -56,10 +67,9 @@ test("a canceled paid plan changes immediately with prorated billing", async () 
         id: "sub_weekly",
         status: "active",
         cancel_at_period_end: true,
-        current_period_end: Math.floor(now.getTime() / 1000) + 60 * 60,
         metadata: { plan: "weekly" },
         schedule: null,
-        items: { data: [{ id: "si_weekly", quantity: 1 }] },
+        items: { data: [{ id: "si_weekly", quantity: 1, current_period_end: Math.floor(now.getTime() / 1000) + 60 * 60 }] },
       }),
       update: async (id, params) => {
         assert.equal(id, "sub_weekly");
@@ -110,10 +120,9 @@ test("resuming the same canceled plan does not charge for a new period immediate
         id: "sub_weekly",
         status: "active",
         cancel_at_period_end: true,
-        current_period_end: Math.floor(now.getTime() / 1000) + 60,
         schedule: null,
         metadata: { plan: "weekly" },
-        items: { data: [{ id: "si_weekly", quantity: 1 }] },
+        items: { data: [{ id: "si_weekly", quantity: 1, current_period_end: Math.floor(now.getTime() / 1000) + 60 }] },
       }),
       update: async (_id, params) => {
         subscriptionUpdate = params;
@@ -144,10 +153,9 @@ test("an active subscription can switch plans even when cancellation is not sche
         id: "sub_weekly",
         status: "active",
         cancel_at_period_end: false,
-        current_period_end: Math.floor(now.getTime() / 1000) + 60,
         schedule: null,
         metadata: { plan: "weekly" },
-        items: { data: [{ id: "si_weekly", quantity: 1 }] },
+        items: { data: [{ id: "si_weekly", quantity: 1, current_period_end: Math.floor(now.getTime() / 1000) + 60 }] },
       }),
       update: async (_id, params) => {
         subscriptionUpdate = params;
