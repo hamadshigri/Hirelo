@@ -1,8 +1,8 @@
 import Link from "next/link";
-import Image from "next/image";
 import { ArrowRight } from "lucide-react";
 import { Hero } from "@/components/ui/Hero";
 import { Features } from "@/components/ui/Features";
+import { PolicyFooter } from "@/components/legal/PolicyLayout";
 
 export default function Home() {
   return (
@@ -25,18 +25,7 @@ export default function Home() {
           </div>
         </div>
       </section>
-      <footer className="border-t border-slate-200/80 px-5 py-7 sm:px-8 lg:px-12">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 sm:flex-row">
-          <Link href="/" aria-label="Hirelo home" className="inline-flex items-center">
-            <Image src="/hirelo-logo.png" alt="Hirelo — Find, Apply, Get Hired" width={2048} height={704} className="h-10 w-[132px] object-contain object-left" />
-          </Link>
-          <p className="text-center text-xs text-slate-500">Discover roles from external sources. Applications happen on the original job site.</p>
-          <div className="flex items-center gap-4">
-            <Link href="/pricing" className="text-sm font-medium text-slate-600 transition hover:text-indigo-700">Pricing</Link>
-            <Link href="/login" className="text-sm font-medium text-slate-600 transition hover:text-indigo-700">Sign in</Link>
-          </div>
-        </div>
-      </footer>
+      <PolicyFooter />
     </main>
   );
 }

@@ -7,6 +7,7 @@ import { ArrowLeft, Check, CreditCard, ExternalLink, LoaderCircle } from "lucide
 import { useAuth } from "@/contexts/AuthContext";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/Button";
+import { PolicyFooter } from "@/components/legal/PolicyLayout";
 
 const plans = [
   { key: "weekly", name: "1 Week", price: "$5", term: "per week", description: "Flexible access while you search." },
@@ -217,6 +218,9 @@ export default function PricingPage() {
         <p className="mx-auto mt-8 max-w-3xl text-center text-xs leading-5 text-slate-500">
           All prices are in USD. Paid plans are recurring subscriptions managed securely by Stripe. You can cancel through the billing portal; access continues until the current paid period ends.
         </p>
+      </div>
+      <div className="-mx-5 mt-10 sm:-mx-8">
+        <PolicyFooter />
       </div>
     </main>
   );
