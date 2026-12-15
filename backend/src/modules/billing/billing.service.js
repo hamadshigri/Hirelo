@@ -175,9 +175,8 @@ export async function changeSubscriptionPlanImmediately(stripe, {
   const nowSeconds = Math.floor(now.getTime() / 1000);
   if (!["active", "trialing"].includes(subscription.status)
     || !subscription.current_period_end
-    || subscription.current_period_end <= nowSeconds
-    || (!subscription.cancel_at_period_end && !subscription.schedule)) {
-    throw new ApiError(409, "A plan can only be changed immediately while a paid period is ending.");
+    || subscription.current_period_end <= nowSeconds) {
+    throw new ApiError(409, "A plan can only be changed while a paid subscription is active.");
   }
 
   const subscriptionItem = subscription.items?.data?.[0];
@@ -186,8 +185,9 @@ export async function changeSubscriptionPlanImmediately(stripe, {
   }
 
   const existingPlan = currentPlan || subscription.metadata?.plan;
-  const resumed = existingPlan === planKey;
-  const newPrice = resumed ? null : await getStripePlanPrice(stripe, planKey);
+  const resumed = existingPlan === planKey && Boolean(subscription.cancel_at_period_end || subscription.schedule);
+  const unchanged = existingPlan === planKey && !resumed;
+  const newPrice = resumed || unchanged ? null : await getStripePlanPrice(stripe, planKey);
   const scheduleReference = subscription.schedule;
   let releasedSchedule = false;
   if (scheduleReference) {
@@ -200,8 +200,8 @@ export async function changeSubscriptionPlanImmediately(stripe, {
   try {
     const updatedSubscription = await stripe.subscriptions.update(
       subscription.id,
-      resumed
-        ? { cancel_at_period_end: false, metadata }
+      resumed || unchanged
+        ? { ...(resumed ? { cancel_at_period_end: false } : {}), metadata }
         : {
           items: [{ id: subscriptionItem.id, price: newPrice.id }],
           cancel_at_period_end: false,
@@ -211,7 +211,7 @@ export async function changeSubscriptionPlanImmediately(stripe, {
           metadata,
         }
     );
-    return { subscription: updatedSubscription, resumed };
+    return { subscription: updatedSubscription, resumed, unchanged };
   } catch (error) {
     if (!releasedSchedule) throw error;
     try {

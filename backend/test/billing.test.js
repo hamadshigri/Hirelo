@@ -136,27 +136,41 @@ test("resuming the same canceled plan does not charge for a new period immediate
   assert.equal(subscriptionUpdate.items, undefined);
 });
 
-test("immediate plan changes are rejected while the current plan is not ending", async () => {
+test("an active subscription can switch plans even when cancellation is not scheduled", async () => {
+  let subscriptionUpdate;
   const stripe = {
     subscriptions: {
       retrieve: async () => ({
+        id: "sub_weekly",
         status: "active",
         cancel_at_period_end: false,
         current_period_end: Math.floor(now.getTime() / 1000) + 60,
         schedule: null,
+        metadata: { plan: "weekly" },
+        items: { data: [{ id: "si_weekly", quantity: 1 }] },
       }),
+      update: async (_id, params) => {
+        subscriptionUpdate = params;
+        return { id: "sub_weekly", customer: "cus_1", status: "active", metadata: params.metadata };
+      },
+    },
+    prices: {
+      list: async () => ({ data: [{ id: "price_monthly" }] }),
     },
   };
 
-  await assert.rejects(
-    changeSubscriptionPlanImmediately(stripe, {
-      subscriptionId: "sub_weekly",
-      userId: "user-1",
-      planKey: "monthly",
-      now,
-    }),
-    { statusCode: 409 }
-  );
+  const result = await changeSubscriptionPlanImmediately(stripe, {
+    subscriptionId: "sub_weekly",
+    userId: "user-1",
+    currentPlan: "weekly",
+    planKey: "monthly",
+    now,
+  });
+
+  assert.equal(result.resumed, false);
+  assert.equal(subscriptionUpdate.billing_cycle_anchor, "now");
+  assert.equal(subscriptionUpdate.proration_behavior, "always_invoice");
+  assert.equal(subscriptionUpdate.items[0].price, "price_monthly");
 });
 
 test("job alerts are sent only to users with current job access", () => {

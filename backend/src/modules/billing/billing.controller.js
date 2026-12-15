@@ -61,9 +61,7 @@ export const changeSubscriptionPlan = asyncHandler(async (req, res) => {
   const user = await User.findById(req.user._id);
   if (!user || !user.isActive) throw new ApiError(401, "Account is unavailable.");
   const billing = user.billing || {};
-  if (!billing.stripeSubscriptionId || (!billing.cancelAtPeriodEnd && !billing.pendingPlan)) {
-    throw new ApiError(409, "Cancel your current subscription before changing to another plan.");
-  }
+  if (!billing.stripeSubscriptionId) throw new ApiError(409, "No active Stripe subscription is linked to this account.");
 
   const result = await changeSubscriptionPlanImmediately(getStripeClient(), {
     subscriptionId: billing.stripeSubscriptionId,
@@ -84,7 +82,9 @@ export const changeSubscriptionPlan = asyncHandler(async (req, res) => {
     data: { billing: getBillingAccess(updatedUser) },
     message: result.resumed
       ? "Your existing plan is active again and will renew on its current billing date."
-      : "Your new plan is active now. Stripe applied the prorated credit for unused time and charged the adjusted amount.",
+      : result.unchanged
+        ? "You are already on this plan."
+        : "Your new plan is active now. Stripe applied the prorated credit for unused time and charged the adjusted amount.",
   });
 });
 

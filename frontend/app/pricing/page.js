@@ -110,7 +110,7 @@ export default function PricingPage() {
   const pendingPlanStartsAt = billing?.pendingPlanStartsAt
     ? new Date(billing.pendingPlanStartsAt).toLocaleDateString()
     : "";
-  const canChangePlan = Boolean(billing?.hasPaidSubscription && (billing.cancelAtPeriodEnd || billing.pendingPlan));
+  const canChangePlan = Boolean(billing?.hasPaidSubscription);
 
   return (
     <main className="min-h-screen bg-[#f7f8fc] px-5 py-8 text-slate-950 sm:px-8">
@@ -174,7 +174,13 @@ export default function PricingPage() {
             {user && <p className="mt-6 rounded-xl bg-slate-50 px-4 py-2.5 text-center text-sm font-semibold text-slate-600">{statusLoading ? "Checking trial…" : billing?.isTrialing ? "Trial active" : billing?.hasPaidSubscription ? "Subscription active" : "Trial already used"}</p>}
           </article>
 
-          {plans.map((plan) => (
+          {plans.map((plan) => {
+            const isCurrentPlan = billing?.plan === plan.key;
+            const currentPlanIsAlreadyActive = billing?.hasPaidSubscription
+              && isCurrentPlan
+              && !billing.cancelAtPeriodEnd
+              && !billing.pendingPlan;
+            return (
             <article key={plan.key} className={`flex flex-col rounded-2xl border bg-white p-6 shadow-sm ${plan.featured ? "border-indigo-500 ring-2 ring-indigo-100" : "border-slate-200"}`}>
               {plan.featured && <p className="text-xs font-bold uppercase tracking-wide text-indigo-600">Most popular</p>}
               <p className={`text-sm font-semibold ${plan.featured ? "mt-2 text-indigo-700" : "text-slate-500"}`}>{plan.name}</p>
@@ -192,10 +198,10 @@ export default function PricingPage() {
                   variant={plan.featured ? "primary" : "secondary"}
                   className="mt-6 w-full"
                   loading={busyPlan === plan.key}
-                  disabled={Boolean(busyPlan) || statusLoading || Boolean(billing?.hasPaidSubscription && !canChangePlan)}
+                  disabled={Boolean(busyPlan) || statusLoading || currentPlanIsAlreadyActive}
                   onClick={() => canChangePlan ? changePlanImmediately(plan.key) : startCheckout(plan.key)}
                 >
-                  {canChangePlan ? "Switch plan now" : billing?.hasPaidSubscription ? "Manage current plan" : "Choose plan"} <ExternalLink className="h-4 w-4" />
+                  {currentPlanIsAlreadyActive ? "Current plan" : isCurrentPlan && canChangePlan ? "Resume this plan" : canChangePlan ? "Switch plan now" : "Choose plan"} <ExternalLink className="h-4 w-4" />
                 </Button>
               ) : (
                 <Link href="/register" className={`mt-6 inline-flex justify-center rounded-xl px-4 py-2.5 text-sm font-semibold ${plan.featured ? "bg-indigo-600 text-white hover:bg-indigo-700" : "border border-slate-200 text-slate-800 hover:bg-slate-50"}`}>
@@ -203,7 +209,8 @@ export default function PricingPage() {
                 </Link>
               )}
             </article>
-          ))}
+            );
+          })}
         </section>
 
         {user && statusLoading && <p className="mt-6 flex items-center justify-center gap-2 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" />Loading your billing status…</p>}
