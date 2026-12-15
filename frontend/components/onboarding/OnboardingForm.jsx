@@ -12,7 +12,7 @@ import { useToast } from "@/components/ui/Toast";
 import { useAuth } from "@/contexts/AuthContext";
 
 const steps = [
-  { title: "About you", subtitle: "Your contact details", icon: CircleUserRound, fields: ["fullName", "phone", "country", "city", "linkedinUrl", "githubUrl", "portfolioUrl"] },
+  { title: "About you", subtitle: "Your profile details", icon: CircleUserRound, fields: ["fullName", "phone", "country", "city", "linkedinUrl", "githubUrl", "portfolioUrl"] },
   { title: "Career", subtitle: "Where you are now", icon: BriefcaseBusiness, fields: ["title", "desiredTitles", "yearsExperience", "careerLevel", "employmentStatus", "summary"] },
   { title: "Skills", subtitle: "What you bring", icon: Layers3, fields: ["skills", "programmingLanguages", "frameworks", "tools", "softSkills"] },
   { title: "Experience & education", subtitle: "Your background", icon: GraduationCap, fields: ["company", "experienceTitle", "responsibilities", "degree", "fieldOfStudy", "institution", "graduationYear"] },

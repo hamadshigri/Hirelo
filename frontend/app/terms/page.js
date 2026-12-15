@@ -24,7 +24,7 @@ export default function TermsPage() {
       <section>
         <h2>3. Accounts and acceptable use</h2>
         <ul>
-          <li>Keep your login credentials secure and notify us if you suspect unauthorized account access.</li>
+          <li>Keep your login credentials secure.</li>
           <li>Only upload resumes and submit information that you have the right to use and share.</li>
           <li>Do not use Hirelo to break the law, interfere with the service, access another user&apos;s account, or submit malicious or misleading content.</li>
           <li>Do not attempt to scrape, disrupt, reverse engineer, or overload the service or its providers.</li>

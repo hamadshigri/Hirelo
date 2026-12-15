@@ -29,11 +29,7 @@ export default function RefundPolicyPage() {
       </section>
       <section>
         <h2>5. Refunds</h2>
-        <p>Except where applicable law requires otherwise, subscription payments are not refundable. We will review requests for duplicate or incorrect charges. If you believe a charge is wrong, contact us promptly at <a href="mailto:info@hirelo.com">info@hirelo.com</a> with the account email and relevant Stripe receipt or invoice details. Do not send full card numbers or security codes.</p>
-      </section>
-      <section>
-        <h2>6. Contact</h2>
-        <p>For cancellation or billing help, email <a href="mailto:info@hirelo.com">info@hirelo.com</a>. We may ask for information needed to locate the transaction and verify the account.</p>
+        <p>Except where applicable law requires otherwise, subscription payments are not refundable. Requests involving duplicate or incorrect charges are reviewed against the relevant account and Stripe transaction records. Do not send full card numbers or security codes.</p>
       </section>
     </PolicyLayout>
   );
