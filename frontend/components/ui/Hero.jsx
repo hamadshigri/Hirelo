@@ -25,7 +25,6 @@ export function Hero() {
           <a href="#how-it-works" className="transition hover:text-slate-950">How it works</a>
           <a href="#features" className="transition hover:text-slate-950">Why Hirelo</a>
           <Link href="/pricing" className="transition hover:text-slate-950">Pricing</Link>
-          <Link href="/pricing" className="transition hover:text-slate-950">Pricing</Link>
         </div>
         <div className="flex items-center gap-2 sm:gap-3">
           <Link href="/login" className="rounded-full px-3 py-2 text-sm font-semibold text-slate-700 transition hover:text-slate-950 sm:px-4">
