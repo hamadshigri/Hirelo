@@ -210,3 +210,48 @@ test("AI and JSearch missing-key failures are graceful and do not make network c
     else process.env.RAPID_API_KEY = previousRapidKey;
   }
 });
+
+test("resume analysis retries one transient Gemini server error", async () => {
+  const previousGeminiKey = process.env.GEMINI_API_KEY;
+  const previousGeminiModel = process.env.GEMINI_MODEL;
+  const originalFetch = globalThis.fetch;
+  process.env.GEMINI_API_KEY = "test-gemini-key";
+  process.env.GEMINI_MODEL = "gemini-3.8-flash";
+  let requestCount = 0;
+  globalThis.fetch = async () => {
+    requestCount += 1;
+    if (requestCount === 1) {
+      return new Response(JSON.stringify({
+        error: { code: 503, message: "Temporary provider outage", status: "UNAVAILABLE" },
+      }), {
+        status: 503,
+        statusText: "Service Unavailable",
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    return new Response(JSON.stringify({
+      candidates: [{
+        content: { parts: [{ text: JSON.stringify({ fullName: "Test Candidate" }) }], role: "model" },
+        finishReason: "STOP",
+        index: 0,
+      }],
+      modelVersion: "gemini-3.8-flash",
+    }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+
+  try {
+    const ai = await import(`../src/services/ai.service.js?retry=${Date.now()}`);
+    const result = await ai.extractResumeData({ data: Buffer.from("%PDF-1.7").toString("base64"), mimeType: "application/pdf" });
+    assert.equal(result.fullName, "Test Candidate");
+    assert.equal(requestCount, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previousGeminiKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = previousGeminiKey;
+    if (previousGeminiModel === undefined) delete process.env.GEMINI_MODEL;
+    else process.env.GEMINI_MODEL = previousGeminiModel;
+  }
+});
