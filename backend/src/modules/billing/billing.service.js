@@ -161,66 +161,71 @@ async function getStripePlanPrice(stripe, planKey) {
   );
 }
 
-export async function schedulePlanAfterCurrentPeriod(stripe, {
+export async function changeSubscriptionPlanImmediately(stripe, {
   subscriptionId,
   userId,
   planKey,
   currentPlan,
   now = new Date(),
 }) {
-  const plan = BILLING_PLANS[planKey];
-  if (!plan) throw new ApiError(400, "Choose a valid subscription plan.");
-
-  const subscription = await stripe.subscriptions.retrieve(subscriptionId, { expand: ["schedule"] });
-  const nowSeconds = Math.floor(now.getTime() / 1000);
-  const periodEnd = subscription.current_period_end;
-  if (!["active", "trialing"].includes(subscription.status)
-    || !periodEnd
-    || periodEnd <= nowSeconds
-    || (!subscription.cancel_at_period_end && !subscription.schedule)) {
-    throw new ApiError(409, "A plan can only be scheduled while a paid period is active and ending.");
-  }
-
-  const newPrice = await getStripePlanPrice(stripe, planKey);
-  const scheduleReference = subscription.schedule;
-  const schedule = scheduleReference
-    ? typeof scheduleReference === "string"
-      ? await stripe.subscriptionSchedules.retrieve(scheduleReference)
-      : scheduleReference
-    : await stripe.subscriptionSchedules.create({ from_subscription: subscription.id });
-  const currentPhase = schedule.phases.find((phase) =>
-    phase.start_date <= nowSeconds && phase.end_date >= nowSeconds
-  ) || schedule.phases.find((phase) => phase.end_date === periodEnd);
-  if (!currentPhase || !currentPhase.items?.length) {
-    throw new ApiError(409, "Stripe could not find the active subscription period to schedule a plan change.");
-  }
-
-  const metadataPlan = currentPlan || subscription.metadata?.plan;
-  const currentMetadata = { userId: String(userId) };
-  if (metadataPlan && Object.hasOwn(BILLING_PLANS, metadataPlan)) currentMetadata.plan = metadataPlan;
-  const updatedSchedule = await stripe.subscriptionSchedules.update(schedule.id, {
-    end_behavior: "release",
-    proration_behavior: "none",
-    phases: [
-      {
-        start_date: currentPhase.start_date,
-        end_date: periodEnd,
-        items: currentPhase.items.map((item) => ({
-          price: typeof item.price === "string" ? item.price : item.price.id,
-          quantity: item.quantity || 1,
-        })),
-        metadata: currentMetadata,
-        proration_behavior: "none",
-      },
-      {
-        start_date: periodEnd,
-        duration: { interval: plan.interval, interval_count: 1 },
-        items: [{ price: newPrice.id, quantity: 1 }],
-        metadata: { userId: String(userId), plan: planKey },
-        proration_behavior: "none",
-      },
-    ],
+  if (!BILLING_PLANS[planKey]) throw new ApiError(400, "Choose a valid subscription plan.");
+  const subscription = await stripe.subscriptions.retrieve(subscriptionId, {
+    expand: ["schedule", "items.data.price"],
   });
+  const nowSeconds = Math.floor(now.getTime() / 1000);
+  if (!["active", "trialing"].includes(subscription.status)
+    || !subscription.current_period_end
+    || subscription.current_period_end <= nowSeconds
+    || (!subscription.cancel_at_period_end && !subscription.schedule)) {
+    throw new ApiError(409, "A plan can only be changed immediately while a paid period is ending.");
+  }
 
-  return { scheduleId: updatedSchedule.id, startsAt: new Date(periodEnd * 1000) };
+  const subscriptionItem = subscription.items?.data?.[0];
+  if (!subscriptionItem) {
+    throw new ApiError(409, "Stripe could not find an active item on this subscription.");
+  }
+
+  const existingPlan = currentPlan || subscription.metadata?.plan;
+  const resumed = existingPlan === planKey;
+  const newPrice = resumed ? null : await getStripePlanPrice(stripe, planKey);
+  const scheduleReference = subscription.schedule;
+  let releasedSchedule = false;
+  if (scheduleReference) {
+    const scheduleId = typeof scheduleReference === "string" ? scheduleReference : scheduleReference.id;
+    await stripe.subscriptionSchedules.release(scheduleId);
+    releasedSchedule = true;
+  }
+
+  const metadata = { ...subscription.metadata, userId: String(userId), plan: planKey };
+  try {
+    const updatedSubscription = await stripe.subscriptions.update(
+      subscription.id,
+      resumed
+        ? { cancel_at_period_end: false, metadata }
+        : {
+          items: [{ id: subscriptionItem.id, price: newPrice.id }],
+          cancel_at_period_end: false,
+          billing_cycle_anchor: "now",
+          proration_behavior: "always_invoice",
+          payment_behavior: "error_if_incomplete",
+          metadata,
+        }
+    );
+    return { subscription: updatedSubscription, resumed };
+  } catch (error) {
+    if (!releasedSchedule) throw error;
+    try {
+      const restoredSubscription = await stripe.subscriptions.update(subscription.id, {
+        cancel_at_period_end: true,
+      });
+      await syncStripeSubscription(restoredSubscription, Math.floor(Date.now() / 1000));
+      await User.updateOne(
+        { _id: userId, "billing.stripeSubscriptionId": subscription.id },
+        { $unset: { "billing.pendingPlan": "", "billing.pendingPlanStartsAt": "" } }
+      );
+    } catch {
+      throw new ApiError(502, "Plan change failed and the previous cancellation could not be restored. Contact support.");
+    }
+    throw error;
+  }
 }

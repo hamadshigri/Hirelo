@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BILLING_PLANS, getBillingAccess, schedulePlanAfterCurrentPeriod } from "../src/modules/billing/billing.service.js";
+import { BILLING_PLANS, changeSubscriptionPlanImmediately, getBillingAccess } from "../src/modules/billing/billing.service.js";
 import { filterAlertsForEntitledUsers } from "../src/modules/alerts/services/alertMatching.service.js";
 
 const now = new Date("2026-12-14T12:00:00.000Z");
@@ -48,20 +48,32 @@ test("the three recurring plans use the requested USD prices and intervals", () 
   );
 });
 
-test("a canceled paid plan schedules the selected plan after the current period", async () => {
-  const nowSeconds = Math.floor(now.getTime() / 1000);
-  const periodEnd = nowSeconds + 60 * 60;
-  let scheduleUpdate;
+test("a canceled paid plan changes immediately with prorated billing", async () => {
+  let subscriptionUpdate;
   const stripe = {
     subscriptions: {
       retrieve: async () => ({
         id: "sub_weekly",
         status: "active",
         cancel_at_period_end: true,
-        current_period_end: periodEnd,
+        current_period_end: Math.floor(now.getTime() / 1000) + 60 * 60,
         metadata: { plan: "weekly" },
         schedule: null,
+        items: { data: [{ id: "si_weekly", quantity: 1 }] },
       }),
+      update: async (id, params) => {
+        assert.equal(id, "sub_weekly");
+        subscriptionUpdate = params;
+        return {
+          id,
+          customer: "cus_1",
+          status: "active",
+          current_period_end: Math.floor(now.getTime() / 1000) + 60 * 60,
+          cancel_at_period_end: false,
+          schedule: null,
+          metadata: params.metadata,
+        };
+      },
     },
     prices: {
       list: async () => ({ data: [] }),
@@ -71,27 +83,9 @@ test("a canceled paid plan schedules the selected plan after the current period"
         return { id: "price_monthly" };
       },
     },
-    subscriptionSchedules: {
-      create: async ({ from_subscription }) => {
-        assert.equal(from_subscription, "sub_weekly");
-        return {
-          id: "sched_weekly",
-          phases: [{
-            start_date: nowSeconds - 60,
-            end_date: periodEnd,
-            items: [{ price: "price_weekly", quantity: 1 }],
-          }],
-        };
-      },
-      update: async (id, params) => {
-        assert.equal(id, "sched_weekly");
-        scheduleUpdate = params;
-        return { id };
-      },
-    },
   };
 
-  const result = await schedulePlanAfterCurrentPeriod(stripe, {
+  const result = await changeSubscriptionPlanImmediately(stripe, {
     subscriptionId: "sub_weekly",
     userId: "user-1",
     currentPlan: "weekly",
@@ -99,18 +93,50 @@ test("a canceled paid plan schedules the selected plan after the current period"
     now,
   });
 
-  assert.equal(result.scheduleId, "sched_weekly");
-  assert.equal(result.startsAt.getTime(), periodEnd * 1000);
-  assert.equal(scheduleUpdate.end_behavior, "release");
-  assert.equal(scheduleUpdate.proration_behavior, "none");
-  assert.equal(scheduleUpdate.phases[0].items[0].price, "price_weekly");
-  assert.equal(scheduleUpdate.phases[1].start_date, periodEnd);
-  assert.deepEqual(scheduleUpdate.phases[1].duration, { interval: "month", interval_count: 1 });
-  assert.equal(scheduleUpdate.phases[1].items[0].price, "price_monthly");
-  assert.equal(scheduleUpdate.phases[1].metadata.plan, "monthly");
+  assert.equal(result.resumed, false);
+  assert.equal(subscriptionUpdate.cancel_at_period_end, false);
+  assert.equal(subscriptionUpdate.billing_cycle_anchor, "now");
+  assert.equal(subscriptionUpdate.proration_behavior, "always_invoice");
+  assert.equal(subscriptionUpdate.payment_behavior, "error_if_incomplete");
+  assert.deepEqual(subscriptionUpdate.items, [{ id: "si_weekly", price: "price_monthly" }]);
+  assert.equal(subscriptionUpdate.metadata.plan, "monthly");
 });
 
-test("plan scheduling is rejected when the current paid plan is not ending", async () => {
+test("resuming the same canceled plan does not charge for a new period immediately", async () => {
+  let subscriptionUpdate;
+  const stripe = {
+    subscriptions: {
+      retrieve: async () => ({
+        id: "sub_weekly",
+        status: "active",
+        cancel_at_period_end: true,
+        current_period_end: Math.floor(now.getTime() / 1000) + 60,
+        schedule: null,
+        metadata: { plan: "weekly" },
+        items: { data: [{ id: "si_weekly", quantity: 1 }] },
+      }),
+      update: async (_id, params) => {
+        subscriptionUpdate = params;
+        return { id: "sub_weekly" };
+      },
+    },
+  };
+
+  const result = await changeSubscriptionPlanImmediately(stripe, {
+    subscriptionId: "sub_weekly",
+    userId: "user-1",
+    currentPlan: "weekly",
+    planKey: "weekly",
+    now,
+  });
+
+  assert.equal(result.resumed, true);
+  assert.equal(subscriptionUpdate.cancel_at_period_end, false);
+  assert.equal(subscriptionUpdate.billing_cycle_anchor, undefined);
+  assert.equal(subscriptionUpdate.items, undefined);
+});
+
+test("immediate plan changes are rejected while the current plan is not ending", async () => {
   const stripe = {
     subscriptions: {
       retrieve: async () => ({
@@ -123,7 +149,7 @@ test("plan scheduling is rejected when the current paid plan is not ending", asy
   };
 
   await assert.rejects(
-    schedulePlanAfterCurrentPeriod(stripe, {
+    changeSubscriptionPlanImmediately(stripe, {
       subscriptionId: "sub_weekly",
       userId: "user-1",
       planKey: "monthly",

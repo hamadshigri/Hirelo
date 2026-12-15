@@ -7,7 +7,7 @@ import {
   getBillingUser,
   getFrontendOrigin,
   getStripeClient,
-  schedulePlanAfterCurrentPeriod,
+  changeSubscriptionPlanImmediately,
   syncStripeSubscription,
 } from "./billing.service.js";
 
@@ -57,38 +57,34 @@ export const createCheckoutSession = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data: { url: session.url }, message: "Checkout session created." });
 });
 
-export const scheduleSubscriptionPlan = asyncHandler(async (req, res) => {
+export const changeSubscriptionPlan = asyncHandler(async (req, res) => {
   const user = await User.findById(req.user._id);
   if (!user || !user.isActive) throw new ApiError(401, "Account is unavailable.");
   const billing = user.billing || {};
   if (!billing.stripeSubscriptionId || (!billing.cancelAtPeriodEnd && !billing.pendingPlan)) {
-    throw new ApiError(409, "Cancel your current subscription before scheduling a different plan.");
+    throw new ApiError(409, "Cancel your current subscription before changing to another plan.");
   }
 
-  const scheduled = await schedulePlanAfterCurrentPeriod(getStripeClient(), {
+  const result = await changeSubscriptionPlanImmediately(getStripeClient(), {
     subscriptionId: billing.stripeSubscriptionId,
     userId: user._id,
     planKey: req.body.plan,
     currentPlan: billing.plan,
   });
-  const updatedUser = await User.findOneAndUpdate(
+  await syncStripeSubscription(result.subscription, Math.floor(Date.now() / 1000));
+  await User.updateOne(
     { _id: user._id, "billing.stripeSubscriptionId": billing.stripeSubscriptionId },
-    {
-      $set: {
-        "billing.stripeSubscriptionScheduleId": scheduled.scheduleId,
-        "billing.pendingPlan": req.body.plan,
-        "billing.pendingPlanStartsAt": scheduled.startsAt,
-        "billing.cancelAtPeriodEnd": false,
-      },
-    },
-    { new: true, runValidators: true }
+    { $unset: { "billing.pendingPlan": "", "billing.pendingPlanStartsAt": "" } }
   );
-  if (!updatedUser) throw new ApiError(409, "Billing status changed. Refresh the page and try again.");
+  const updatedUser = await User.findById(user._id);
+  if (!updatedUser) throw new ApiError(404, "Account not found.");
 
   res.status(200).json({
     success: true,
     data: { billing: getBillingAccess(updatedUser) },
-    message: "Your new plan is scheduled to start after the current paid period.",
+    message: result.resumed
+      ? "Your existing plan is active again and will renew on its current billing date."
+      : "Your new plan is active now. Stripe applied the prorated credit for unused time and charged the adjusted amount.",
   });
 });
 
