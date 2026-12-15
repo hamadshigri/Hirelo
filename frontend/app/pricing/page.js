@@ -76,6 +76,22 @@ export default function PricingPage() {
     }
   };
 
+  const schedulePlanChange = async (plan) => {
+    if (!user) return;
+    setBusyPlan(plan);
+    setError("");
+    try {
+      const response = await api.post("/api/billing/schedule-plan", { plan });
+      setBilling(response.data.data.billing);
+      setBillingUserId(user._id);
+      setNotice(response.data.message || "Your plan change has been scheduled.");
+    } catch (requestError) {
+      setError(requestError.message || "Could not schedule your plan change.");
+    } finally {
+      setBusyPlan("");
+    }
+  };
+
   const openBillingPortal = async () => {
     setPortalLoading(true);
     setError("");
@@ -91,6 +107,10 @@ export default function PricingPage() {
   };
 
   const accessEndsAt = billing?.accessEndsAt ? new Date(billing.accessEndsAt).toLocaleDateString() : "";
+  const pendingPlanStartsAt = billing?.pendingPlanStartsAt
+    ? new Date(billing.pendingPlanStartsAt).toLocaleDateString()
+    : "";
+  const canSchedulePlan = Boolean(billing?.hasPaidSubscription && (billing.cancelAtPeriodEnd || billing.pendingPlan));
 
   return (
     <main className="min-h-screen bg-[#f7f8fc] px-5 py-8 text-slate-950 sm:px-8">
@@ -127,7 +147,14 @@ export default function PricingPage() {
                     ? "Your 3-day free trial is active"
                     : "Your free trial has ended"}
               </p>
-              {accessEndsAt && <p className="mt-1 text-sm text-slate-500">{billing.cancelAtPeriodEnd ? "Access remains active until" : billing.isTrialing ? "Trial ends" : "Access renews"} {accessEndsAt}</p>}
+              {billing.pendingPlan ? (
+                <p className="mt-1 text-sm text-slate-500">
+                  {`Next plan: ${plans.find((plan) => plan.key === billing.pendingPlan)?.name || billing.pendingPlan}`}
+                  {pendingPlanStartsAt ? ` starts ${pendingPlanStartsAt}` : ""}
+                </p>
+              ) : accessEndsAt && (
+                <p className="mt-1 text-sm text-slate-500">{billing.cancelAtPeriodEnd ? "Access remains active until" : billing.isTrialing ? "Trial ends" : "Access renews"} {accessEndsAt}</p>
+              )}
             </div>
             {billing.canManageBilling && <Button type="button" variant="secondary" loading={portalLoading} onClick={openBillingPortal}><CreditCard className="h-4 w-4" />Manage billing</Button>}
           </section>
@@ -165,10 +192,10 @@ export default function PricingPage() {
                   variant={plan.featured ? "primary" : "secondary"}
                   className="mt-6 w-full"
                   loading={busyPlan === plan.key}
-                  disabled={Boolean(busyPlan) || Boolean(billing?.hasPaidSubscription)}
-                  onClick={() => startCheckout(plan.key)}
+                  disabled={Boolean(busyPlan) || statusLoading || Boolean(billing?.hasPaidSubscription && !canSchedulePlan)}
+                  onClick={() => canSchedulePlan ? schedulePlanChange(plan.key) : startCheckout(plan.key)}
                 >
-                  {billing?.hasPaidSubscription ? "Manage current plan" : "Choose plan"} <ExternalLink className="h-4 w-4" />
+                  {canSchedulePlan ? "Schedule plan" : billing?.hasPaidSubscription ? "Manage current plan" : "Choose plan"} <ExternalLink className="h-4 w-4" />
                 </Button>
               ) : (
                 <Link href="/register" className={`mt-6 inline-flex justify-center rounded-xl px-4 py-2.5 text-sm font-semibold ${plan.featured ? "bg-indigo-600 text-white hover:bg-indigo-700" : "border border-slate-200 text-slate-800 hover:bg-slate-50"}`}>

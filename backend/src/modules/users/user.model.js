@@ -62,7 +62,10 @@ const userSchema = new mongoose.Schema(
       trialEndsAt: Date,
       stripeCustomerId: String,
       stripeSubscriptionId: String,
+      stripeSubscriptionScheduleId: String,
       plan: { type: String, enum: ["weekly", "monthly", "yearly"] },
+      pendingPlan: { type: String, enum: ["weekly", "monthly", "yearly"] },
+      pendingPlanStartsAt: Date,
       subscriptionStatus: { type: String, default: "none" },
       currentPeriodEnd: Date,
       cancelAtPeriodEnd: { type: Boolean, default: false },
@@ -87,6 +90,7 @@ userSchema.methods.toSafeObject = function () {
   if (obj.billing) {
     delete obj.billing.stripeCustomerId;
     delete obj.billing.stripeSubscriptionId;
+    delete obj.billing.stripeSubscriptionScheduleId;
     delete obj.billing.lastStripeEventAt;
   }
   return obj;
