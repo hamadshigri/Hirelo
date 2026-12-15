@@ -83,10 +83,15 @@ export function VerifyEmailPanel() {
   useEffect(() => {
     if (!token || handledToken.current) return;
     handledToken.current = true;
-    window.history.replaceState(null, "", window.location.pathname);
     api.post("/api/auth/verify-email", { token })
-      .then(() => setStatus("verified"))
-      .catch(() => setStatus("invalid"));
+      .then(() => {
+        window.history.replaceState(null, "", window.location.pathname);
+        setStatus("verified");
+      })
+      .catch(() => {
+        window.history.replaceState(null, "", window.location.pathname);
+        setStatus("invalid");
+      });
   }, [token]);
 
   const resend = async (event) => {
@@ -144,16 +149,14 @@ export function ResetPasswordPanel() {
   const [reset, setReset] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    if (token) window.history.replaceState(null, "", window.location.pathname);
-  }, [token]);
-
   const submit = async (event) => {
     event.preventDefault();
     setSubmitting(true);
     setError("");
+    const actionToken = token;
     try {
-      await api.post("/api/auth/reset-password", { token, password });
+      await api.post("/api/auth/reset-password", { token: actionToken, password });
+      window.history.replaceState(null, "", window.location.pathname);
       setReset(true);
     } catch (requestError) {
       setError(requestError.message || "We couldn't reset your password. Request a new link.");
