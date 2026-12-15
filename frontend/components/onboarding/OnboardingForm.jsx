@@ -6,10 +6,11 @@ import Image from "next/image";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { ArrowLeft, ArrowRight, BriefcaseBusiness, Check, CircleUserRound, FileText, GraduationCap, Layers3, MapPin, Sparkles, Upload } from "lucide-react";
+import { ArrowLeft, ArrowRight, BriefcaseBusiness, Check, CircleUserRound, FileText, GraduationCap, Layers3, LogOut, MapPin, Sparkles, Upload } from "lucide-react";
 import { api } from "@/lib/api";
 import { useToast } from "@/components/ui/Toast";
 import { useAuth } from "@/contexts/AuthContext";
+import { Button } from "@/components/ui/Button";
 
 const steps = [
   { title: "About you", subtitle: "Your profile details", icon: CircleUserRound, fields: ["fullName", "phone", "country", "city", "linkedinUrl", "githubUrl", "portfolioUrl"] },
@@ -44,9 +45,10 @@ function TextArea({ label, register, name, placeholder, rows = 4 }) {
 function ProfileWizard({ user }) {
   const router = useRouter();
   const { addToast } = useToast();
-  const { updateUser } = useAuth();
+  const { updateUser, logout } = useAuth();
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [resumeLoading, setResumeLoading] = useState(false);
   const [resumeFile, setResumeFile] = useState(null);
   const [resumeAnalysis, setResumeAnalysis] = useState(null);
@@ -107,17 +109,33 @@ function ProfileWizard({ user }) {
     workExperience: values.company || values.experienceTitle ? [{ company: values.company, title: values.experienceTitle, responsibilities: values.responsibilities }] : [],
   });
 
-  const save = async (complete) => {
+  const save = async (complete, goToDashboard = false) => {
     setSaving(true);
     try {
       const profile = payloadFrom(getValues());
       const response = await api.patch("/api/users/profile", { profile });
       updateUser(response.data.data.user);
-      addToast("success", complete ? "Your profile is ready. Let’s find your next role." : "Profile progress saved.");
-      if (complete) router.push("/dashboard");
+      addToast("success", complete
+        ? "Your profile is ready. Let’s find your next role."
+        : goToDashboard
+          ? "Profile progress saved. Opening your dashboard."
+          : "Profile progress saved.");
+      if (complete || goToDashboard) router.push("/dashboard");
     } catch (error) {
       addToast("error", error.response?.data?.message || "Could not save your profile. Please try again.");
     } finally { setSaving(false); }
+  };
+
+  const signOut = async () => {
+    setLoggingOut(true);
+    try {
+      await logout();
+    } catch (error) {
+      addToast("error", error.message || "Could not sign out cleanly.");
+    } finally {
+      router.replace("/login");
+      setLoggingOut(false);
+    }
   };
 
   const next = async () => {
@@ -127,7 +145,22 @@ function ProfileWizard({ user }) {
   };
   const active = steps[step];
 
-  return <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[280px_1fr]">
+  return <div className="mx-auto max-w-6xl">
+    <header className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
+      <div>
+        <p className="text-sm font-semibold text-slate-900">Profile setup</p>
+        <p className="mt-1 text-xs text-slate-500">Save your progress and visit jobs whenever you’re ready.</p>
+      </div>
+      <nav aria-label="Profile navigation" className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="secondary" size="sm" onClick={() => save(false, true)} loading={saving} disabled={loggingOut}>
+          Save &amp; go to dashboard
+        </Button>
+        <Button type="button" variant="ghost" size="sm" onClick={signOut} loading={loggingOut} disabled={saving} className="text-slate-600 hover:text-red-700">
+          <LogOut className="h-4 w-4" aria-hidden="true" /> Log out
+        </Button>
+      </nav>
+    </header>
+    <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
     <aside className="rounded-3xl bg-slate-950 p-6 text-white shadow-xl shadow-slate-900/10 lg:p-7">
       <div className="mb-10 flex items-center gap-3"><Image src="/favicon.png" alt="" width={40} height={40} className="rounded-xl" /><div><p className="font-bold tracking-tight">Hirelo</p><p className="text-xs text-slate-400">Profile setup</p></div></div>
       <p className="text-xs font-bold uppercase tracking-[.18em] text-indigo-300">Your profile</p>
@@ -152,6 +185,7 @@ function ProfileWizard({ user }) {
         <div className="mt-9 flex flex-col-reverse gap-3 border-t border-slate-100 pt-6 sm:flex-row sm:items-center sm:justify-between"><button type="button" onClick={() => save(false)} disabled={saving} className="rounded-xl px-4 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50">Save progress</button><div className="flex gap-3"><button type="button" onClick={() => setStep((value) => Math.max(value - 1, 0))} disabled={step === 0 || saving} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"><ArrowLeft size={16} />Back</button>{step < steps.length - 1 ? <button type="button" onClick={next} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 hover:bg-indigo-700">Continue<ArrowRight size={16} /></button> : <button type="submit" disabled={saving} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 hover:bg-indigo-700 disabled:opacity-60">{saving ? "Saving…" : "Save profile"}<Check size={16} /></button>}</div></div>
       </form>
     </section>
+    </div>
   </div>;
 }
 
