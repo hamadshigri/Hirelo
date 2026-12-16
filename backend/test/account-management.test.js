@@ -8,6 +8,7 @@ import { User } from "../src/modules/users/user.model.js";
 import { TrackerEntry } from "../src/modules/tracker/tracker.model.js";
 import { JobAlert } from "../src/modules/alerts/alert.model.js";
 import { Notification } from "../src/modules/notifications/notification.model.js";
+import { JobReport } from "../src/modules/jobs/jobReport.model.js";
 import { errorHandler } from "../src/middlewares/errorHandler.js";
 
 const jwtSecret = "hirelo-account-management-test-secret";
@@ -20,6 +21,8 @@ const originalAlertFind = JobAlert.find;
 const originalAlertDeleteMany = JobAlert.deleteMany;
 const originalNotificationFind = Notification.find;
 const originalNotificationDeleteMany = Notification.deleteMany;
+const originalJobReportFind = JobReport.find;
+const originalJobReportDeleteMany = JobReport.deleteMany;
 const originalStartSession = mongoose.startSession;
 const originalJwtSecret = process.env.JWT_SECRET;
 let account;
@@ -61,7 +64,7 @@ before(async () => {
     },
     verifyPassword: async (password) => password === "CorrectPassword123!",
   };
-  deleteCounts = { tracker: 0, alerts: 0, notifications: 0, user: 0, sessions: 0 };
+  deleteCounts = { tracker: 0, alerts: 0, notifications: 0, reports: 0, user: 0, sessions: 0 };
 
   User.findById = () => {
     let projection;
@@ -94,6 +97,15 @@ before(async () => {
   Notification.deleteMany = async () => {
     deleteCounts.notifications += 1;
   };
+  JobReport.find = () => ({
+    ...query([{ reason: "expired", status: "pending" }]),
+    populate() {
+      return this;
+    },
+  });
+  JobReport.deleteMany = async () => {
+    deleteCounts.reports += 1;
+  };
   mongoose.startSession = async () => ({
     withTransaction: async (callback) => {
       deleteCounts.sessions += 1;
@@ -120,6 +132,8 @@ after(async () => {
   JobAlert.deleteMany = originalAlertDeleteMany;
   Notification.find = originalNotificationFind;
   Notification.deleteMany = originalNotificationDeleteMany;
+  JobReport.find = originalJobReportFind;
+  JobReport.deleteMany = originalJobReportDeleteMany;
   mongoose.startSession = originalStartSession;
   if (originalJwtSecret === undefined) delete process.env.JWT_SECRET;
   else process.env.JWT_SECRET = originalJwtSecret;
@@ -139,6 +153,7 @@ test("data export includes account data but excludes credentials and Stripe iden
   assert.equal(exportData.savedJobsAndApplications[0].status, "applied");
   assert.equal(exportData.jobAlerts[0].name, "Frontend roles");
   assert.equal(exportData.notifications[0].title, "New job match");
+  assert.equal(exportData.jobReports[0].reason, "expired");
   assert.equal(exportData.subscription.plan, "monthly");
   assert.equal(JSON.stringify(exportData).includes("must-not-be-exported"), false);
   assert.equal(JSON.stringify(exportData).includes("passwordHash"), false);
@@ -164,5 +179,5 @@ test("account deletion checks the current password and removes owned data transa
   assert.equal(response.status, 200);
   assert.equal(result.success, true);
   assert.match(response.headers.get("set-cookie"), /Max-Age=0/);
-  assert.deepEqual(deleteCounts, { tracker: 1, alerts: 1, notifications: 1, user: 1, sessions: 1 });
+  assert.deepEqual(deleteCounts, { tracker: 1, alerts: 1, notifications: 1, reports: 1, user: 1, sessions: 1 });
 });

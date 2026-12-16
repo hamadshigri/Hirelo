@@ -1,6 +1,7 @@
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { ApiError } from "../../utils/ApiError.js";
 import { Job } from "../jobs/job.model.js";
+import { JobReport } from "../jobs/jobReport.model.js";
 import { User } from "../users/user.model.js";
 import { TrackerEntry } from "../tracker/tracker.model.js";
 import { getJobSyncStatus } from "../../services/jobAggregator.service.js";
@@ -66,19 +67,48 @@ export const listAdminJobs = asyncHandler(async (req, res) => {
   const page = Number(req.query.page || 1);
   const limit = Number(req.query.limit || 20);
   const query = {};
-  if (status !== "all") query.isActive = status === "active";
+  if (status === "active" || status === "inactive") query.isActive = status === "active";
+  if (status === "reported") query._id = { $in: await JobReport.distinct("job", { status: "pending" }) };
   if (source) query.source = source;
   if (search) query.$text = { $search: search };
   const [jobs, total] = await Promise.all([
     Job.find(query).sort({ fetchedAt: -1, createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
     Job.countDocuments(query),
   ]);
-  res.status(200).json({ success: true, data: { jobs, total, page, totalPages: Math.ceil(total / limit) } });
+  const reports = jobs.length ? await JobReport.aggregate([
+    { $match: { job: { $in: jobs.map((job) => job._id) }, status: "pending" } },
+    { $sort: { createdAt: -1 } },
+    { $group: { _id: { job: "$job", reason: "$reason" }, count: { $sum: 1 }, details: { $push: "$details" } } },
+    { $project: { count: 1, details: { $slice: ["$details", 3] } } },
+  ]) : [];
+  const reportsByJob = new Map();
+  for (const report of reports) {
+    const jobId = String(report._id.job);
+    const summary = reportsByJob.get(jobId) || { reportCount: 0, reportReasons: [] };
+    summary.reportCount += report.count;
+    summary.reportReasons.push({ reason: report._id.reason, count: report.count, details: report.details.filter(Boolean) });
+    reportsByJob.set(jobId, summary);
+  }
+  res.status(200).json({
+    success: true,
+    data: {
+      jobs: jobs.map((job) => ({ ...job, ...(reportsByJob.get(String(job._id)) || { reportCount: 0, reportReasons: [] }) })),
+      total,
+      page,
+      totalPages: Math.ceil(total / limit),
+    },
+  });
 });
 
 export const setAdminJobStatus = asyncHandler(async (req, res) => {
   const job = await Job.findByIdAndUpdate(req.params.id, { $set: { isActive: req.body.isActive } }, { new: true, runValidators: true }).lean();
   if (!job) throw new ApiError(404, "Job listing not found.");
+  if (!job.isActive) {
+    await JobReport.updateMany(
+      { job: job._id, status: "pending" },
+      { $set: { status: "reviewed", reviewedAt: new Date() } }
+    );
+  }
   res.status(200).json({ success: true, data: { job }, message: `Job ${job.isActive ? "activated" : "deactivated"}.` });
 });
 

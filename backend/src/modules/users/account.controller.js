@@ -6,16 +6,18 @@ import { cancelAccountSubscriptionsImmediately, getStripeClient } from "../billi
 import { JobAlert } from "../alerts/alert.model.js";
 import { Notification } from "../notifications/notification.model.js";
 import { TrackerEntry } from "../tracker/tracker.model.js";
+import { JobReport } from "../jobs/jobReport.model.js";
 import { User } from "./user.model.js";
 
 export const exportAccountData = asyncHandler(async (req, res) => {
   const user = await User.findById(req.user._id).lean();
   if (!user) throw new ApiError(404, "Account not found.");
 
-  const [trackerEntries, alerts, notifications] = await Promise.all([
+  const [trackerEntries, alerts, notifications, jobReports] = await Promise.all([
     TrackerEntry.find({ userId: user._id }).sort({ updatedAt: -1 }).lean(),
     JobAlert.find({ user: user._id }).sort({ createdAt: -1 }).lean(),
     Notification.find({ user: user._id }).sort({ createdAt: -1 }).lean(),
+    JobReport.find({ user: user._id }).sort({ createdAt: -1 }).populate("job", "title company url source").lean(),
   ]);
   const billing = user.billing || {};
   const exportData = {
@@ -29,6 +31,7 @@ export const exportAccountData = asyncHandler(async (req, res) => {
     savedJobsAndApplications: trackerEntries,
     jobAlerts: alerts,
     notifications,
+    jobReports,
     subscription: {
       plan: billing.plan || null,
       status: billing.subscriptionStatus || "none",
@@ -70,6 +73,7 @@ export const deleteAccount = asyncHandler(async (req, res) => {
       await TrackerEntry.deleteMany({ userId: user._id }, { session });
       await JobAlert.deleteMany({ user: user._id }, { session });
       await Notification.deleteMany({ user: user._id }, { session });
+      await JobReport.deleteMany({ user: user._id }, { session });
       const result = await User.deleteOne({ _id: user._id }, { session });
       if (result.deletedCount !== 1) throw new ApiError(409, "Account changed while deletion was in progress. Please retry.");
     });

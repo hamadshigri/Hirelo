@@ -2,18 +2,25 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { formatDistanceToNowStrict } from "date-fns";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/Button";
 import { api } from "@/lib/api";
-import { Briefcase, MapPin, Building, Sparkles, Search, ExternalLink, User, LogOut, RefreshCw, ChevronDown, Bookmark, BookmarkCheck, CreditCard, Settings } from "lucide-react";
+import { Briefcase, MapPin, Building, Sparkles, Search, ExternalLink, User, LogOut, RefreshCw, ChevronDown, Bookmark, BookmarkCheck, CreditCard, Settings, Clock3, Flag, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { NotificationBell } from "@/components/ui/NotificationBell";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { MatchInsights } from "@/components/jobs/MatchInsights";
+import { JobReportButton } from "@/components/jobs/JobReportButton";
 import { JobAlerts } from "@/components/alerts/JobAlerts";
 
 const jobKey = (job) => `${job.source}:${job.externalId || job._id || job.url || job.applyUrl}`;
+const relativeDate = (date) => {
+  if (!date) return "";
+  const parsed = new Date(date);
+  return Number.isNaN(parsed.getTime()) ? "" : formatDistanceToNowStrict(parsed, { addSuffix: true });
+};
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -221,6 +228,7 @@ export default function DashboardPage() {
         ...(typeof job.description === "string" ? { description: job.description.slice(0, 12000) } : {}),
         ...(typeof job.summary === "string" ? { summary: job.summary.slice(0, 12000) } : {}),
       };
+
       const response = await api.post("/api/tracker/saved", { job: boundedJob });
       const savedKey = response.data.data.entry.jobKey;
       if (!savedJobKeys.has(savedKey)) setTrackerStats((current) => ({ ...current, saved: current.saved + 1 }));
@@ -457,7 +465,8 @@ export default function DashboardPage() {
                         <span className="capitalize">{job.type === "unspecified" ? "Work mode not listed" : job.type}</span>
                       </div>
                       {job.employmentType && job.employmentType !== "unspecified" && <div className="flex items-center space-x-1"><Briefcase className="h-4 w-4 text-slate-400" /><span className="capitalize">{job.employmentType}</span></div>}
-                      {job.postedAt && <span>Posted {new Date(job.postedAt).toLocaleDateString()}</span>}
+                      {(job.postedAt || job.createdAt) && <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" />{job.postedAt ? "Posted" : "Added"} {relativeDate(job.postedAt || job.createdAt)}</span>}
+                      {job.fetchedAt && <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" />Checked {relativeDate(job.fetchedAt)}</span>}
                     </div>
 
                     <p className="line-clamp-2 text-sm leading-6 text-slate-600">
@@ -481,6 +490,7 @@ export default function DashboardPage() {
 
                   <div className="flex justify-end border-t border-slate-100 pt-4">
                     {attributionUrl && <a href={attributionUrl} target="_blank" rel="noopener noreferrer" className="mr-auto self-center text-xs font-medium text-slate-500 underline decoration-slate-300 underline-offset-2 hover:text-indigo-700">via {attributionLabel}</a>}
+                    {job._id && <JobReportButton jobId={job._id} />}
                     <Button type="button" variant="secondary" size="sm" loading={savingJobKey === jobKey(job)} disabled={savedJobKeys.has(jobKey(job))} onClick={() => saveJob(job)} className="mr-2">{savedJobKeys.has(jobKey(job)) ? <><BookmarkCheck className="h-4 w-4" />Saved</> : <><Bookmark className="h-4 w-4" />Save</>}</Button>
                     <a
                       href={job.url}

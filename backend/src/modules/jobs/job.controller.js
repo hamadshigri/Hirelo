@@ -1,5 +1,6 @@
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { Job } from "../jobs/job.model.js";
+import { JobReport } from "./jobReport.model.js";
 import { User } from "../users/user.model.js";
 import { aggregateJobs, getJobSyncStatus } from "../../services/jobAggregator.service.js";
 import { ApiError } from "../../utils/ApiError.js";
@@ -98,6 +99,26 @@ export const searchWorldwide = asyncHandler(async (req, res) => {
   const user = await User.findById(req.user._id);
   if (user) data.jobs = data.jobs.map((job) => ({ ...job, ...calculateJobMatch(user, job) }));
   res.status(200).json({ success: true, data, message: "Worldwide search completed." });
+});
+
+export const reportJob = asyncHandler(async (req, res) => {
+  const { jobId, reason, details } = req.body;
+  const job = await Job.findOne({ _id: jobId, isActive: true }).select("_id");
+  if (!job) throw new ApiError(404, "This job listing is no longer available.");
+
+  try {
+    await JobReport.create({
+      job: job._id,
+      user: req.user._id,
+      reason,
+      ...(details ? { details } : {}),
+    });
+  } catch (error) {
+    if (error.code === 11000) throw new ApiError(409, "You have already reported this listing.");
+    throw error;
+  }
+
+  res.status(201).json({ success: true, message: "Thanks. Your report has been sent for review." });
 });
 
 export const getJobById = asyncHandler(async (req, res) => {
