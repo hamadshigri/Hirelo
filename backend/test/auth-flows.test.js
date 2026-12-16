@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import jwt from "jsonwebtoken";
 import { User } from "../src/modules/users/user.model.js";
 
 const originalFetch = globalThis.fetch;
@@ -143,6 +144,11 @@ test("new accounts must verify email and can reset a password using a single-use
     body: JSON.stringify({ email: testEmail, password: testPassword }),
   });
   assert.equal(login.status, 200);
+  const accessCookie = login.headers.get("set-cookie");
+  assert.match(accessCookie, /Max-Age=86400/);
+  const accessToken = decodeURIComponent(accessCookie.match(/hirelo_access=([^;]+)/)[1]);
+  const decodedAccessToken = jwt.decode(accessToken);
+  assert.equal(decodedAccessToken.exp - decodedAccessToken.iat, 24 * 60 * 60);
 
   const resetRequest = await fetch(`${baseUrl}/api/auth/forgot-password`, {
     method: "POST",

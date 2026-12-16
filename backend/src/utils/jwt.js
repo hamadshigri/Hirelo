@@ -1,5 +1,7 @@
 import jwt from "jsonwebtoken";
 
+export const ACCESS_TOKEN_TTL_SECONDS = 24 * 60 * 60;
+
 /**
  * Generate Access Token
  * @param {Object} payload - User data
@@ -11,7 +13,7 @@ export const generateAccessToken = (payload) => {
   }
 
   return jwt.sign(payload, process.env.JWT_SECRET, {
-    expiresIn: process.env.JWT_EXPIRES_IN || "15m",
+    expiresIn: ACCESS_TOKEN_TTL_SECONDS,
   });
 };
 

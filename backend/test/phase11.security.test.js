@@ -137,6 +137,7 @@ test("production auth cookies use secure cross-site settings", () => {
     assert.match(response.headers["Set-Cookie"], /HttpOnly/);
     assert.match(response.headers["Set-Cookie"], /Secure/);
     assert.match(response.headers["Set-Cookie"], /SameSite=None/);
+    assert.match(response.headers["Set-Cookie"], /Max-Age=86400/);
   } finally {
     if (previousEnvironment === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = previousEnvironment;

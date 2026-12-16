@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { User } from "../users/user.model.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { ApiError } from "../../utils/ApiError.js";
-import { generateAccessToken } from "../../utils/jwt.js";
+import { ACCESS_TOKEN_TTL_SECONDS, generateAccessToken } from "../../utils/jwt.js";
 import { TRIAL_DURATION_MS } from "../billing/billing.service.js";
 import { sendTransactionalEmail } from "../../services/email.service.js";
 
@@ -58,7 +58,7 @@ export function setAccessCookie(res, token) {
     `hirelo_access=${encodeURIComponent(token)}`,
     `Path=${options.path}`,
     "HttpOnly",
-    "Max-Age=900",
+    `Max-Age=${ACCESS_TOKEN_TTL_SECONDS}`,
     `SameSite=${options.sameSite[0].toUpperCase()}${options.sameSite.slice(1)}`,
   ];
   if (options.secure) parts.push("Secure");
