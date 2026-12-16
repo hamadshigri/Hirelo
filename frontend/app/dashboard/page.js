@@ -9,6 +9,7 @@ import { Briefcase, MapPin, Building, Sparkles, Search, ExternalLink, User, LogO
 import Image from "next/image";
 import Link from "next/link";
 import { NotificationBell } from "@/components/ui/NotificationBell";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { MatchInsights } from "@/components/jobs/MatchInsights";
 import { JobAlerts } from "@/components/alerts/JobAlerts";
 
@@ -234,7 +235,7 @@ export default function DashboardPage() {
   if (authLoading || !user) {
     return (
       <main className="grid min-h-screen place-items-center bg-[#f7f8fc] px-6">
-        <p className="text-sm font-medium text-slate-500">Checking your Hirelo session…</p>
+        <LoadingState label="Checking your Hirelo session…" />
       </main>
     );
   }
@@ -325,7 +326,9 @@ export default function DashboardPage() {
             <Button type="button" className="mt-4" onClick={() => { setLoading(true); setRefreshKey((key) => key + 1); }}>Try again</Button>
           </section>
         ) : !billingStatus ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Checking your job access…</div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-8">
+            <LoadingState label="Checking your job access…" />
+          </div>
         ) : !billingStatus.hasJobAccess ? (
           <section className="rounded-2xl border border-indigo-200 bg-white p-8 text-center shadow-sm">
             <p className="text-sm font-semibold uppercase tracking-wide text-indigo-600">Hirelo membership</p>
@@ -404,7 +407,7 @@ export default function DashboardPage() {
 
         {/* Job Listings Grid */}
         {loading ? (
-          <div className="py-20 text-center text-sm text-slate-500">Loading your job recommendations…</div>
+          <LoadingState label="Loading your job recommendations…" className="py-20" />
         ) : jobs.length === 0 ? (
           <div className="rounded-2xl border border-slate-200 bg-white py-20 text-center shadow-sm">
             <Briefcase className="mx-auto mb-4 h-12 w-12 text-indigo-500" />

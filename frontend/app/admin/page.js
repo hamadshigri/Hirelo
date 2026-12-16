@@ -7,6 +7,7 @@ import { Activity, ArrowLeft, Briefcase, Clock3, RefreshCw, Search, Shield, User
 import { useAuth } from "@/contexts/AuthContext";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/Button";
+import { LoadingState } from "@/components/ui/LoadingState";
 
 const tabs = [["overview", "Overview"], ["users", "Users"], ["jobs", "Jobs & feeds"]];
 const formatDate = (date) => date ? new Date(date).toLocaleString() : "Not available";
@@ -113,7 +114,7 @@ export default function AdminPage() {
     }, "Expired listing cleanup complete.");
   };
 
-  if (authLoading || !user || user.role !== "admin") return <main className="grid min-h-screen place-items-center bg-[#f7f8fc] text-sm text-slate-500">Checking administrator access…</main>;
+  if (authLoading || !user || user.role !== "admin") return <main className="grid min-h-screen place-items-center bg-[#f7f8fc]"><LoadingState label="Checking administrator access…" /></main>;
 
   const stats = overview?.statistics;
   const providers = overview?.providers;
@@ -127,7 +128,7 @@ export default function AdminPage() {
 
       <nav aria-label="Admin sections" className="flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-2">{tabs.map(([key, label]) => <button key={key} type="button" onClick={() => setTab(key)} aria-current={tab === key ? "page" : undefined} className={`rounded-xl px-4 py-2.5 text-sm font-semibold transition ${tab === key ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-slate-100"}`}>{label}</button>)}</nav>
 
-      {loading ? <div className="rounded-2xl border border-slate-200 bg-white py-20 text-center text-sm text-slate-500">Loading admin data…</div> : <>
+      {loading ? <div className="rounded-2xl border border-slate-200 bg-white py-20"><LoadingState label="Loading admin data…" /></div> : <>
         {tab === "overview" && <div className="space-y-6">
           <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[
             ["Users", stats?.users ?? 0, Users], ["Active listings", stats?.activeJobs ?? 0, Briefcase], ["Saved jobs", stats?.savedJobs ?? 0, Shield], ["Applications tracked", stats?.applications ?? 0, Activity],

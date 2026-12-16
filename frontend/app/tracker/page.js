@@ -7,6 +7,7 @@ import { ArrowLeft, Bookmark, Briefcase, ExternalLink, MapPin, Trash2 } from "lu
 import { useAuth } from "@/contexts/AuthContext";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/Button";
+import { LoadingState } from "@/components/ui/LoadingState";
 
 const statuses = [
   ["saved", "Saved"], ["applied", "Applied"], ["interview", "Interview"],
@@ -73,7 +74,7 @@ export default function TrackerPage() {
     } finally { setBusyId(""); }
   };
 
-  if (authLoading || !user) return <main className="grid min-h-screen place-items-center bg-[#f7f8fc] text-sm text-slate-500">Loading your account…</main>;
+  if (authLoading || !user) return <main className="grid min-h-screen place-items-center bg-[#f7f8fc]"><LoadingState label="Loading your account…" /></main>;
 
   return <main className="min-h-screen bg-[#f7f8fc] px-4 py-8 text-slate-900 sm:px-6 lg:px-8">
     <div className="mx-auto max-w-6xl space-y-6">
@@ -87,7 +88,7 @@ export default function TrackerPage() {
           {[["all", "All"], ["saved", "Saved jobs"], ["applications", "Applications"]].map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={filter === key} onClick={() => setFilter(key)} className={`rounded-xl px-4 py-2 text-sm font-medium ${filter === key ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>{label}</button>)}
         </div>
         {message && <p role="status" className="rounded-lg bg-indigo-50 px-3 py-2 text-sm text-indigo-800">{message}</p>}
-        {loading ? <p className="py-12 text-center text-sm text-slate-500">Loading saved jobs…</p> : visibleEntries.length === 0 ? <div className="rounded-xl border border-dashed border-slate-300 py-14 text-center"><Briefcase className="mx-auto mb-3 h-9 w-9 text-indigo-400" /><h2 className="font-semibold">Nothing here yet</h2><p className="mt-1 text-sm text-slate-500">Save a job from your dashboard to see it here.</p><Link href="/dashboard" className="mt-4 inline-block text-sm font-semibold text-indigo-700">Browse jobs</Link></div> : <div className="grid gap-4 md:grid-cols-2">
+        {loading ? <LoadingState label="Loading saved jobs…" className="py-12" /> : visibleEntries.length === 0 ? <div className="rounded-xl border border-dashed border-slate-300 py-14 text-center"><Briefcase className="mx-auto mb-3 h-9 w-9 text-indigo-400" /><h2 className="font-semibold">Nothing here yet</h2><p className="mt-1 text-sm text-slate-500">Save a job from your dashboard to see it here.</p><Link href="/dashboard" className="mt-4 inline-block text-sm font-semibold text-indigo-700">Browse jobs</Link></div> : <div className="grid gap-4 md:grid-cols-2">
           {visibleEntries.map((entry) => <article key={entry._id} className="space-y-4 rounded-xl border border-slate-200 p-5">
             <div className="flex items-start justify-between gap-3"><div><span className="rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold uppercase text-indigo-700">{entry.job.source}</span><h2 className="mt-2 text-lg font-semibold">{entry.job.title}</h2><p className="mt-1 font-medium text-indigo-700">{entry.job.company}</p></div>{typeof entry.job.matchScore === "number" && <span className="shrink-0 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-bold text-indigo-700">{entry.job.matchScore}% match</span>}</div>
             <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-slate-500"><span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{entry.job.location || "Location not specified"}</span><span className="inline-flex items-center gap-1"><Briefcase className="h-3.5 w-3.5" />{entry.job.employmentType || entry.job.type || "Type not specified"}</span></div>

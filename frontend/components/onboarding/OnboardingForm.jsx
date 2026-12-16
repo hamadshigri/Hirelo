@@ -10,6 +10,7 @@ import { ArrowLeft, ArrowRight, BriefcaseBusiness, Check, CircleUserRound, FileT
 import { api } from "@/lib/api";
 import { useToast } from "@/components/ui/Toast";
 import { useAuth } from "@/contexts/AuthContext";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { Button } from "@/components/ui/Button";
 
 const steps = [
@@ -193,6 +194,6 @@ export function OnboardingForm() {
   const { user, loading } = useAuth();
   const router = useRouter();
   useEffect(() => { if (!loading && !user) router.replace("/login"); }, [loading, user, router]);
-  if (loading || !user) return <div className="mx-auto max-w-4xl animate-pulse rounded-3xl bg-white p-12 text-center text-sm text-slate-500">Loading your profile…</div>;
+  if (loading || !user) return <div className="mx-auto max-w-4xl rounded-3xl bg-white p-12"><LoadingState label="Loading your profile…" /></div>;
   return <ProfileWizard key={user._id} user={user} />;
 }

@@ -8,6 +8,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/components/ui/Toast";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { api } from "@/lib/api";
 
 export default function AccountSettingsPage() {
@@ -92,7 +93,7 @@ export default function AccountSettingsPage() {
   if (authLoading || !user) {
     return (
       <main className="grid min-h-screen place-items-center bg-[#f7f8fc] px-6">
-        <p className="text-sm font-medium text-slate-500">Loading account settings…</p>
+        <LoadingState label="Loading account settings…" />
       </main>
     );
   }
