@@ -51,7 +51,7 @@ export default function PrivacyPage() {
       </section>
       <section>
         <h2>7. Your choices and requests</h2>
-        <p>You can review and update much of your profile in Hirelo. We may retain certain records where required by law or needed to resolve a payment, security, or legal issue.</p>
+        <p>You can review and update your profile, download a copy of your account data, or permanently delete your account from Account &amp; Privacy settings. Deleting your account removes your profile, saved jobs, applications, alerts, and notifications, and immediately cancels any linked active subscription. Account deletion does not automatically refund a payment or erase billing records retained by Stripe under its own policies. We may retain limited records where required by law or needed to resolve a payment, security, accounting, or legal issue.</p>
       </section>
       <section>
         <h2>8. Children</h2>

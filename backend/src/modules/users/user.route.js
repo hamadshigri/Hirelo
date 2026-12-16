@@ -6,6 +6,7 @@ import { validate } from "../../middlewares/validate.js";
 import { z } from "zod";
 import { rateLimit } from "express-rate-limit";
 import { ApiError } from "../../utils/ApiError.js";
+import { deleteAccount, exportAccountData } from "./account.controller.js";
 
 const router = express.Router();
 const upload = multer({
@@ -48,8 +49,16 @@ const profileSchema = z.object({
   salaryCurrency: optionalText(8), summary: optionalText(2000), resumeUrl: optionalText(1000),
 }).strict();
 const profileRequest = z.object({ body: z.object({ profile: profileSchema }).strict() });
+const deleteAccountRequest = z.object({
+  body: z.object({
+    currentPassword: z.string().min(8).refine((password) => Buffer.byteLength(password, "utf8") <= 72, "Password must be 72 UTF-8 bytes or fewer."),
+    confirmation: z.literal("DELETE"),
+  }).strict(),
+});
 
 router.route("/profile").patch(authenticate, validate(profileRequest), updateProfile);
 router.route("/analyze-resume").post(authenticate, resumeAnalysisLimit, uploadResume, analyzeResume);
+router.route("/data-export").get(authenticate, exportAccountData);
+router.route("/account").delete(authenticate, validate(deleteAccountRequest), deleteAccount);
 
 export default router;

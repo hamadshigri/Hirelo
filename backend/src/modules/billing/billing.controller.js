@@ -117,7 +117,7 @@ export const handleStripeWebhook = asyncHandler(async (req, res) => {
   }
 
   if (["customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted"].includes(event.type)) {
-    await syncStripeSubscription(event.data.object, event.created);
+    await syncStripeSubscription(event.data.object, event.created, { ignoreMissingUser: true });
   }
 
   res.status(200).json({ received: true });

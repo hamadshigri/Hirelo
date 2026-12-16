@@ -91,7 +91,54 @@ export function getStripeCurrentPeriodEnd(subscription) {
   return Number.isFinite(periodEnd) && periodEnd > 0 ? periodEnd : null;
 }
 
-export async function syncStripeSubscription(subscription, eventCreatedAt) {
+export async function cancelSubscriptionImmediately(stripe, subscriptionId) {
+  const subscription = await stripe.subscriptions.retrieve(subscriptionId, { expand: ["schedule"] });
+  if (["canceled", "incomplete_expired"].includes(subscription.status)) {
+    return { subscription, canceled: false };
+  }
+
+  const schedule = subscription.schedule;
+  const scheduleId = typeof schedule === "string" ? schedule : schedule?.id;
+  if (scheduleId && (!schedule?.status || schedule.status === "active" || schedule.status === "not_started")) {
+    await stripe.subscriptionSchedules.release(scheduleId);
+  }
+
+  const canceledSubscription = await stripe.subscriptions.cancel(subscriptionId);
+  return { subscription: canceledSubscription, canceled: true };
+}
+
+export async function cancelAccountSubscriptionsImmediately(stripe, { subscriptionId, customerId }) {
+  const subscriptionIds = new Set(subscriptionId ? [subscriptionId] : []);
+  let startingAfter;
+
+  if (customerId) {
+    let hasMore = true;
+    while (hasMore) {
+      const page = await stripe.subscriptions.list({
+        customer: customerId,
+        status: "all",
+        limit: 100,
+        ...(startingAfter ? { starting_after: startingAfter } : {}),
+      });
+      for (const subscription of page.data) {
+        if (!["canceled", "incomplete_expired"].includes(subscription.status)) {
+          subscriptionIds.add(subscription.id);
+        }
+      }
+      hasMore = page.has_more;
+      startingAfter = page.data.at(-1)?.id;
+      if (hasMore && !startingAfter) {
+        throw new ApiError(502, "Stripe returned an incomplete subscription list.");
+      }
+    }
+  }
+
+  for (const id of subscriptionIds) {
+    await cancelSubscriptionImmediately(stripe, id);
+  }
+}
+
+export async function syncStripeSubscription(subscription, eventCreatedAt, { ignoreMissingUser = false } = {}) {
   const customerId = typeof subscription.customer === "string" ? subscription.customer : subscription.customer?.id;
   const userId = subscription.metadata?.userId;
   const plan = Object.hasOwn(BILLING_PLANS, subscription.metadata?.plan) ? subscription.metadata.plan : undefined;
@@ -131,6 +178,7 @@ export async function syncStripeSubscription(subscription, eventCreatedAt) {
   );
   if (!user) {
     const exists = await User.exists(filter);
+    if (!exists && ignoreMissingUser) return;
     if (!exists) throw new ApiError(404, "Stripe subscription account was not found.");
     return;
   }

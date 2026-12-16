@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BILLING_PLANS, changeSubscriptionPlanImmediately, getBillingAccess, getStripeCurrentPeriodEnd } from "../src/modules/billing/billing.service.js";
+import { BILLING_PLANS, cancelAccountSubscriptionsImmediately, cancelSubscriptionImmediately, changeSubscriptionPlanImmediately, getBillingAccess, getStripeCurrentPeriodEnd } from "../src/modules/billing/billing.service.js";
 import { filterAlertsForEntitledUsers } from "../src/modules/alerts/services/alertMatching.service.js";
 
 const now = new Date("2026-12-14T12:00:00.000Z");
@@ -57,6 +57,71 @@ test("Stripe billing period end falls back to the subscription item for current 
     current_period_end: itemPeriodEnd + 60,
     items: { data: [{ current_period_end: itemPeriodEnd }] },
   }), itemPeriodEnd + 60);
+});
+
+test("account deletion releases a scheduled subscription and cancels it immediately", async () => {
+  const calls = [];
+  const stripe = {
+    subscriptions: {
+      retrieve: async (id, options) => {
+        assert.equal(id, "sub_active");
+        assert.deepEqual(options, { expand: ["schedule"] });
+        return { id, status: "active", schedule: { id: "sched_active", status: "active" } };
+      },
+      cancel: async (id) => {
+        calls.push(["cancel", id]);
+        return { id, status: "canceled" };
+      },
+    },
+    subscriptionSchedules: {
+      release: async (id) => calls.push(["release", id]),
+    },
+  };
+
+  const result = await cancelSubscriptionImmediately(stripe, "sub_active");
+
+  assert.deepEqual(calls, [["release", "sched_active"], ["cancel", "sub_active"]]);
+  assert.equal(result.subscription.status, "canceled");
+  assert.equal(result.canceled, true);
+});
+
+test("account deletion does not cancel a subscription already canceled in Stripe", async () => {
+  let cancelCalls = 0;
+  const stripe = {
+    subscriptions: {
+      retrieve: async () => ({ id: "sub_canceled", status: "canceled", schedule: null }),
+      cancel: async () => { cancelCalls += 1; },
+    },
+  };
+
+  const result = await cancelSubscriptionImmediately(stripe, "sub_canceled");
+
+  assert.equal(cancelCalls, 0);
+  assert.equal(result.canceled, false);
+});
+
+test("account deletion finds and cancels subscriptions by customer when no subscription ID is stored", async () => {
+  const calls = [];
+  const stripe = {
+    subscriptions: {
+      list: async (params) => {
+        assert.deepEqual(params, { customer: "cus_1", status: "all", limit: 100 });
+        return {
+          data: [{ id: "sub_customer", status: "active" }, { id: "sub_old", status: "canceled" }],
+          has_more: false,
+        };
+      },
+      retrieve: async (id) => ({ id, status: "active", schedule: null }),
+      cancel: async (id) => {
+        calls.push(id);
+        return { id, status: "canceled" };
+      },
+    },
+  };
+
+  await cancelAccountSubscriptionsImmediately(stripe, { customerId: "cus_1" });
+
+  assert.deepEqual(calls, ["sub_customer"]);
 });
 
 test("a canceled paid plan changes immediately with prorated billing", async () => {

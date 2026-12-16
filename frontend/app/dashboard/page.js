@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/Button";
 import { api } from "@/lib/api";
-import { Briefcase, MapPin, Building, Sparkles, Search, ExternalLink, User, LogOut, RefreshCw, ChevronDown, Bookmark, BookmarkCheck, CreditCard } from "lucide-react";
+import { Briefcase, MapPin, Building, Sparkles, Search, ExternalLink, User, LogOut, RefreshCw, ChevronDown, Bookmark, BookmarkCheck, CreditCard, Settings } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { NotificationBell } from "@/components/ui/NotificationBell";
@@ -273,6 +273,9 @@ export default function DashboardPage() {
                 </Link>
                 <Link role="menuitem" href="/pricing" onClick={() => setAccountMenuOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-slate-700 transition hover:bg-slate-50 hover:text-indigo-700">
                   <CreditCard className="h-4 w-4" /> Plans &amp; billing
+                </Link>
+                <Link role="menuitem" href="/settings" onClick={() => setAccountMenuOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-slate-700 transition hover:bg-slate-50 hover:text-indigo-700">
+                  <Settings className="h-4 w-4" /> Account &amp; privacy
                 </Link>
                 <div className="my-1 border-t border-slate-100" />
                 <button role="menuitem" type="button" onClick={() => { setAccountMenuOpen(false); logout(); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-slate-700 transition hover:bg-red-50 hover:text-red-700">
