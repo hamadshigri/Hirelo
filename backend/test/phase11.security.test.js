@@ -255,3 +255,42 @@ test("resume analysis retries one transient Gemini server error", async () => {
     else process.env.GEMINI_MODEL = previousGeminiModel;
   }
 });
+
+test("resume analysis reports when Gemini cannot return readable PDF content", async () => {
+  const previousGeminiKey = process.env.GEMINI_API_KEY;
+  const previousGeminiModel = process.env.GEMINI_MODEL;
+  const originalFetch = globalThis.fetch;
+  process.env.GEMINI_API_KEY = "test-gemini-key";
+  process.env.GEMINI_MODEL = "gemini-3.8-flash";
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    candidates: [{
+      content: { parts: [], role: "model" },
+      finishReason: "OTHER",
+      index: 0,
+    }],
+    modelVersion: "gemini-3.8-flash",
+  }), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
+
+  const originalConsoleError = console.error;
+  console.error = () => {};
+  try {
+    const ai = await import(`../src/services/ai.service.js?empty-response=${Date.now()}`);
+    await assert.rejects(
+      ai.extractResumeData({ data: Buffer.from("%PDF-1.7").toString("base64"), mimeType: "application/pdf" }),
+      {
+        statusCode: 422,
+        message: "The PDF was received, but the AI could not read its contents. Try a text-based PDF or export the document again.",
+      }
+    );
+  } finally {
+    console.error = originalConsoleError;
+    globalThis.fetch = originalFetch;
+    if (previousGeminiKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = previousGeminiKey;
+    if (previousGeminiModel === undefined) delete process.env.GEMINI_MODEL;
+    else process.env.GEMINI_MODEL = previousGeminiModel;
+  }
+});
