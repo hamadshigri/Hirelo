@@ -294,3 +294,49 @@ test("resume analysis reports when Gemini cannot return readable PDF content", a
     else process.env.GEMINI_MODEL = previousGeminiModel;
   }
 });
+
+test("resume analysis normalizes common nullable and string-valued profile fields", async () => {
+  const previousGeminiKey = process.env.GEMINI_API_KEY;
+  const previousGeminiModel = process.env.GEMINI_MODEL;
+  const originalFetch = globalThis.fetch;
+  process.env.GEMINI_API_KEY = "test-gemini-key";
+  process.env.GEMINI_MODEL = "gemini-3.8-flash";
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    candidates: [{
+      content: {
+        parts: [{
+          text: JSON.stringify({
+            fullName: "  Test Candidate  ",
+            yearsExperience: "5 years",
+            skills: ["React", null, "Node.js"],
+            workExperience: [{ company: "Example Co", title: "Engineer", responsibilities: null }],
+            educationHistory: [{ degree: "BS", institution: "Example University", graduationYear: "2020" }],
+          }),
+        }],
+        role: "model",
+      },
+      finishReason: "STOP",
+      index: 0,
+    }],
+    modelVersion: "gemini-3.8-flash",
+  }), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
+
+  try {
+    const ai = await import(`../src/services/ai.service.js?normalized=${Date.now()}`);
+    const result = await ai.extractResumeData({ data: Buffer.from("%PDF-1.7").toString("base64"), mimeType: "application/pdf" });
+    assert.equal(result.fullName, "Test Candidate");
+    assert.equal(result.yearsExperience, 5);
+    assert.deepEqual(result.skills, ["React", "Node.js"]);
+    assert.deepEqual(result.workExperience, [{ company: "Example Co", title: "Engineer" }]);
+    assert.deepEqual(result.educationHistory, [{ degree: "BS", institution: "Example University", graduationYear: 2020 }]);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previousGeminiKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = previousGeminiKey;
+    if (previousGeminiModel === undefined) delete process.env.GEMINI_MODEL;
+    else process.env.GEMINI_MODEL = previousGeminiModel;
+  }
+});

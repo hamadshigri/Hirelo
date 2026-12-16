@@ -25,6 +25,96 @@ const profileSchema = z.object({
   })).max(10).optional(),
 });
 
+function resumeText(value, maxLength) {
+  if (typeof value !== "string" && typeof value !== "number") return undefined;
+  const text = String(value).trim().slice(0, maxLength);
+  return text || undefined;
+}
+
+function resumeNumber(value, minimum, maximum) {
+  const match = typeof value === "number"
+    ? String(value)
+    : typeof value === "string"
+      ? value.match(/-?\d+(?:\.\d+)?/)?.[0]
+      : undefined;
+  if (match === undefined) return undefined;
+  const number = Number(match);
+  return Number.isFinite(number) && number >= minimum && number <= maximum ? number : undefined;
+}
+
+function resumeList(value, maxItems, maxLength) {
+  const entries = Array.isArray(value)
+    ? value
+    : typeof value === "string"
+      ? value.split(/[,;\n]/)
+      : [];
+  const normalized = entries
+    .map((entry) => resumeText(entry, maxLength))
+    .filter(Boolean)
+    .slice(0, maxItems);
+  return normalized.length ? normalized : undefined;
+}
+
+function resumeRecord(value, fields) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  return Object.fromEntries(
+    Object.entries(fields)
+      .map(([key, maxLength]) => [key, resumeText(value[key], maxLength)])
+      .filter(([, fieldValue]) => fieldValue !== undefined)
+  );
+}
+
+function resumeRecords(value, maxItems, fields) {
+  if (!Array.isArray(value)) return undefined;
+  const normalized = value
+    .map((record) => resumeRecord(record, fields))
+    .filter((record) => record && Object.keys(record).length > 0)
+    .slice(0, maxItems);
+  return normalized.length ? normalized : undefined;
+}
+
+function resumeEducationRecords(value) {
+  if (!Array.isArray(value)) return undefined;
+  const normalized = value
+    .map((source) => {
+      const record = resumeRecord(source, {
+        degree: 120,
+        fieldOfStudy: 120,
+        institution: 160,
+      });
+      if (!record) return undefined;
+      const graduationYear = resumeNumber(source.graduationYear, 1950, 2100);
+      return graduationYear === undefined ? record : { ...record, graduationYear };
+    })
+    .filter((record) => record && Object.keys(record).length > 0)
+    .slice(0, 10);
+  return normalized.length ? normalized : undefined;
+}
+
+function normalizeResumeData(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return {
+    fullName: resumeText(value.fullName, 120),
+    title: resumeText(value.title, 160),
+    yearsExperience: resumeNumber(value.yearsExperience, 0, 70),
+    skills: resumeList(value.skills, 40, 100),
+    programmingLanguages: resumeList(value.programmingLanguages, 30, 100),
+    frameworks: resumeList(value.frameworks, 30, 100),
+    tools: resumeList(value.tools, 30, 100),
+    softSkills: resumeList(value.softSkills, 30, 100),
+    summary: resumeText(value.summary, 2000),
+    workExperience: resumeRecords(value.workExperience, 20, {
+      company: 160,
+      title: 160,
+      employmentType: 50,
+      startDate: 30,
+      endDate: 30,
+      responsibilities: 1500,
+    }),
+    educationHistory: resumeEducationRecords(value.educationHistory),
+  };
+}
+
 async function generateContentWithRetry(model, request) {
   for (let attempt = 0; ; attempt += 1) {
     try {
@@ -93,7 +183,7 @@ export async function extractResumeData({ data, mimeType }) {
     throw new ApiError(422, "The PDF was received, but the AI could not extract profile details. Try again or enter your details manually.");
   }
 
-  const parsed = profileSchema.safeParse(extracted);
+  const parsed = profileSchema.safeParse(normalizeResumeData(extracted));
   if (!parsed.success) {
     console.error("Resume analysis returned unexpected field types:", {
       issues: parsed.error.issues.map((issue) => ({ path: issue.path.join("."), code: issue.code })),
