@@ -65,11 +65,11 @@ export async function sendJobAlertEmail({ to, alertName, jobs }) {
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         from,
-        personalizations: [{ to: [{ email: to }], subject: `New jobs for your Hirelo alert: ${alertName}` }],
+        personalizations: [{ to: [{ email: to }], subject: `Your daily Hirelo job alert: ${alertName}` }],
         from: { email: from, name: "Hirelo" },
         content: [{
           type: "text/html",
-          value: `<div style="font-family:Arial,sans-serif;color:#172033"><h2>New jobs match “${escapeHtml(alertName)}”</h2><ul style="padding-left:20px">${list}</ul><p>You received this because email notifications are enabled for this Hirelo alert.</p></div>`,
+          value: `<div style="font-family:Arial,sans-serif;color:#172033"><h2>Your daily job digest for “${escapeHtml(alertName)}”</h2><ul style="padding-left:20px">${list}</ul><p>You received this because daily email digests are enabled for this Hirelo alert.</p></div>`,
         }],
       }),
       signal: AbortSignal.timeout(10000),

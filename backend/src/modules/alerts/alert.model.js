@@ -12,8 +12,16 @@ const alertSchema = new mongoose.Schema({
   },
   isActive: { type: Boolean, default: true, index: true },
   emailEnabled: { type: Boolean, default: false },
+  pendingEmailJobs: {
+    type: [{ type: mongoose.Schema.Types.ObjectId, ref: "Job" }],
+    default: [],
+    select: false,
+  },
+  emailDigestLeaseUntil: { type: Date, select: false },
+  emailDigestLastSentAt: { type: Date, select: false },
 }, { timestamps: true });
 
 alertSchema.index({ user: 1, createdAt: -1 });
+alertSchema.index({ user: 1, isActive: 1 });
 
 export const JobAlert = mongoose.model("JobAlert", alertSchema);
