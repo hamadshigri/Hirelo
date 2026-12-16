@@ -11,13 +11,15 @@ export const listTrackerEntries = asyncHandler(async (req, res) => {
 
 export const saveJob = asyncHandler(async (req, res) => {
   const input = req.body.job;
+  const description = input.description || input.summary || "";
   const job = {
     ...input,
     url: input.url || input.applyUrl,
     sourceUrl: input.sourceUrl || "",
-    description: input.description || input.summary || "",
+    description: description.slice(0, 12000),
     tags: Array.isArray(input.tags) ? input.tags.slice(0, 40) : [],
   };
+  delete job.summary;
   const jobKey = makeJobKey(job);
   const entry = await TrackerEntry.findOneAndUpdate(
     { userId: req.user._id, jobKey },

@@ -215,7 +215,12 @@ export default function DashboardPage() {
     setSaveMessage("");
     setSavingJobKey(key);
     try {
-      const response = await api.post("/api/tracker/saved", { job });
+      const boundedJob = {
+        ...job,
+        ...(typeof job.description === "string" ? { description: job.description.slice(0, 12000) } : {}),
+        ...(typeof job.summary === "string" ? { summary: job.summary.slice(0, 12000) } : {}),
+      };
+      const response = await api.post("/api/tracker/saved", { job: boundedJob });
       const savedKey = response.data.data.entry.jobKey;
       if (!savedJobKeys.has(savedKey)) setTrackerStats((current) => ({ ...current, saved: current.saved + 1 }));
       setSavedJobKeys((previous) => new Set([...previous, savedKey]));
