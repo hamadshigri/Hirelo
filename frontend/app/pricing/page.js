@@ -79,6 +79,13 @@ export default function PricingPage() {
 
   const changePlanImmediately = async (plan) => {
     if (!user) return;
+    const selectedPlan = plans.find((item) => item.key === plan);
+    const currentPlanName = plans.find((item) => item.key === billing?.plan)?.name || billing?.plan || "your current plan";
+    const confirmed = window.confirm(
+      `Switch from ${currentPlanName} to ${selectedPlan?.name || plan} now?\n\nYour current recurring plan will be replaced immediately. Stripe will apply any unused-time credit to this plan change and charge any remaining amount now. If the credit exceeds today's charge, Stripe may apply the remainder to later invoices. Future renewals will use only the new plan.`
+    );
+    if (!confirmed) return;
+
     setBusyPlan(plan);
     setError("");
     try {
@@ -154,7 +161,7 @@ export default function PricingPage() {
                   {pendingPlanStartsAt ? ` starts ${pendingPlanStartsAt}` : ""}
                 </p>
               ) : accessEndsAt && (
-                <p className="mt-1 text-sm text-slate-500">{billing.cancelAtPeriodEnd ? "Access remains active until" : billing.isTrialing ? "Trial ends" : "Access renews"} {accessEndsAt}</p>
+                <p className="mt-1 text-sm text-slate-500">{billing.cancelAtPeriodEnd ? "Access remains active until" : billing.isTrialing ? "Trial ends" : `Current plan renews as ${billing.plan || "your current plan"} on`} {accessEndsAt}</p>
               )}
             </div>
             {billing.canManageBilling && <Button type="button" variant="secondary" loading={portalLoading} onClick={openBillingPortal}><CreditCard className="h-4 w-4" />Manage billing</Button>}

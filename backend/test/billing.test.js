@@ -212,6 +212,7 @@ test("resuming the same canceled plan does not charge for a new period immediate
 
 test("an active subscription can switch plans even when cancellation is not scheduled", async () => {
   let subscriptionUpdate;
+  const updatedSubscriptionIds = [];
   const stripe = {
     subscriptions: {
       retrieve: async () => ({
@@ -222,7 +223,8 @@ test("an active subscription can switch plans even when cancellation is not sche
         metadata: { plan: "weekly" },
         items: { data: [{ id: "si_weekly", quantity: 1, current_period_end: Math.floor(now.getTime() / 1000) + 60 }] },
       }),
-      update: async (_id, params) => {
+      update: async (id, params) => {
+        updatedSubscriptionIds.push(id);
         subscriptionUpdate = params;
         return { id: "sub_weekly", customer: "cus_1", status: "active", metadata: params.metadata };
       },
@@ -241,9 +243,12 @@ test("an active subscription can switch plans even when cancellation is not sche
   });
 
   assert.equal(result.resumed, false);
+  assert.deepEqual(updatedSubscriptionIds, ["sub_weekly"]);
+  assert.deepEqual(subscriptionUpdate.items, [{ id: "si_weekly", price: "price_monthly" }]);
   assert.deepEqual(subscriptionUpdate.billing_cycle_anchor, { type: "now" });
   assert.equal(subscriptionUpdate.proration_behavior, "always_invoice");
-  assert.equal(subscriptionUpdate.items[0].price, "price_monthly");
+  assert.equal(subscriptionUpdate.payment_behavior, "error_if_incomplete");
+  assert.equal(subscriptionUpdate.metadata.plan, "monthly");
 });
 
 test("job alerts are sent only to users with current job access", () => {
