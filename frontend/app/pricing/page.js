@@ -179,7 +179,7 @@ export default function PricingPage() {
               <li className="flex gap-2"><Check className="h-4 w-4 shrink-0 text-emerald-600" />No automatic charge</li>
             </ul>
             {!user && <Link href="/register" className="mt-6 inline-flex justify-center rounded-xl border border-indigo-200 px-4 py-2.5 text-sm font-semibold text-indigo-700 hover:bg-indigo-50">Start free trial</Link>}
-            {user && <p className="mt-6 rounded-xl bg-slate-50 px-4 py-2.5 text-center text-sm font-semibold text-slate-600">{statusLoading ? "Checking trial…" : billing?.isTrialing ? "Trial active" : billing?.hasPaidSubscription ? "Subscription active" : "Trial already used"}</p>}
+            {user && <p className="mt-6 rounded-xl bg-slate-50 px-4 py-2.5 text-center text-sm font-semibold text-slate-600">{statusLoading ? "Checking trial…" : billing?.hasPaidSubscription ? "Paid plan active · free trial ended" : billing?.isTrialing ? "Free trial active" : "Free trial ended"}</p>}
           </article>
 
           {plans.map((plan) => {

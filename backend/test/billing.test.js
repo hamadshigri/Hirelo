@@ -41,6 +41,25 @@ test("an active paid plan grants access through its current period only", () => 
   assert.equal(expired.hasJobAccess, false);
 });
 
+test("an active paid subscription ends free-trial access immediately", () => {
+  const paidUser = getBillingAccess({
+    role: "user",
+    billing: {
+      stripeCustomerId: "cus_paid",
+      stripeSubscriptionId: "sub_paid",
+      subscriptionStatus: "active",
+      currentPeriodEnd: new Date(now.getTime() + 60_000),
+      trialStartedAt: new Date(now.getTime() - 60_000),
+      trialEndsAt: new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000),
+    },
+  }, now);
+
+  assert.equal(paidUser.hasJobAccess, true);
+  assert.equal(paidUser.hasPaidSubscription, true);
+  assert.equal(paidUser.isTrialing, false);
+  assert.equal(paidUser.status, "active");
+});
+
 test("the three recurring plans use the requested USD prices and intervals", () => {
   assert.deepEqual(
     Object.fromEntries(Object.entries(BILLING_PLANS).map(([key, plan]) => [key, [plan.amount, plan.interval]])),
